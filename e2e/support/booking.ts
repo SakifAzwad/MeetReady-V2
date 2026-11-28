@@ -50,6 +50,36 @@ export async function openRoomyDay(page: Widget, min = 4): Promise<string> {
   throw new Error(`No day with ${min} free times in the next 3 months`);
 }
 
+/**
+ * Selects a day with free times OTHER than the one selected now, in the next month if this one has none left.
+ * Returns its label. Late in a month the visible month can hold only the selected day: on Saturday 28 November
+ * the only weekday left was Monday the 30th, and a test that clicked "the first other day" waited forever
+ * (Day 31 story 5). Like openRoomyDay, a test never assumes what the calendar shows.
+ */
+export async function openAnotherDay(page: Widget): Promise<string> {
+  for (let months = 0; months < 3; months++) {
+    const others = page.getByRole("button", { name: /, \d+ times? available$/, pressed: false });
+    if ((await others.count()) > 0) {
+      const label = (await others.first().getAttribute("aria-label"))!;
+      const day = page.getByRole("button", { name: label, exact: true });
+      await day.click();
+      await expect(day).toHaveAttribute("aria-pressed", "true");
+      return label.split(", ").slice(0, 2).join(", ");
+    }
+    // Wait for the NEXT month's days, by name: from the details form the change runs inside a view
+    // transition, so right after the click the old month (with the selected day) is still on screen.
+    const heading = page.locator('h3[aria-live="polite"]'); // the calendar's month (the times column has one too)
+    const before = await heading.innerText();
+    await page.getByRole("button", { name: "Next month" }).click();
+    await expect(heading).not.toHaveText(before);
+    const month = await heading.innerText(); // "December 2026", as in each day's label
+    await expect(
+      page.getByRole("button", { name: new RegExp(` ${month}, \\d+ times? available$`) }).first(),
+    ).toBeVisible();
+  }
+  throw new Error("No other day with free times in the next 3 months");
+}
+
 /** Opens the host's booking page, picks the `nth` free time on a day with room, continues. Returns its label. */
 export async function chooseTime(page: Page, host: Host, nth = 0): Promise<string> {
   await page.goto(`/${host.username}/intro`);

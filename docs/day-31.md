@@ -23,6 +23,9 @@
   (`round-robin.race.test.ts`), 1 new E2E test (`e2e/round-robin.spec.ts`, 3 runs in a row). Full suites: 890 unit
   - 14 race, 57 E2E. Without the locks, all three race tests fail (Story 1).
 - **Setup:** nothing in Vercel. Runbook **step 24**.
+- **Follow-up (CI, Saturday night 28 Nov):** an older E2E test assumed the calendar's month had a second day with
+  times; on the last weekday of a month it waited forever. Fixing the test then found a real bug: changing month
+  from the details form dropped what the guest had typed (Story 5).
 
 ## 1. Decisions (Sakif's picks, from the options proposed)
 
@@ -155,6 +158,28 @@ Both were the test's assumptions, not bugs.
 
 **Lesson:** before calling a failing E2E test a bug, check what the user actually sees: a feature from 20 days
 earlier (folding night times) and HTML escaping both change the page on purpose.
+
+### 5. A test that only failed at the end of a month, and the bug behind it (CI, after pushing Day 31)
+
+**Problem:** CI failed `picking another day from the details form keeps what the guest typed` with a 30-second
+timeout, waiting for "the first other day with times". It ran on Saturday 28 November, late at night in Dhaka. The
+test hosts work Monday to Friday, so November's calendar had one day left with times, Monday the 30th, and the test
+had just selected it: there was no other day to click. Nothing in Day 31 touched it; it fails on any run where the
+visible month has only one bookable day left. I reproduced it at 00:06 on Sunday, the same situation.
+
+**What I did:** a helper, `openAnotherDay`, picks a day other than the selected one, moving to the next month when
+this one has none (like `openRoomyDay` since Day 23). With it the test failed again, differently: the name and email
+came back empty. A real bug: the Day 20 fix kept the typed details when the guest picks another DAY from the form,
+but a MONTH change went straight back to the times and dropped them. The month change now saves the draft and
+slides back exactly like picking a day. Checked both ways: on the old widget the test fails ("Received: ''"), on the
+new one it passes 3 runs in a row, and the full E2E suite passes. (The helper also waits for the new month's days by
+name: from the form, the month changes inside a view transition, so right after the click the old month is still on
+screen.)
+
+**Lesson:** a test that "passes" may only pass on most days of the month. Make it state what it needs (another
+day, wherever it is) instead of assuming the calendar's shape. And when a fix covers one path to a state (picking a
+day), look for the other paths to the same state (changing month): the bug was there since Day 20, hidden by the
+same assumption.
 
 ## 4. Known limits
 

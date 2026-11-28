@@ -1,4 +1,12 @@
-import { book, chooseTime, fillDetails, guestEmail, timeButtons, timeList } from "./support/booking";
+import {
+  book,
+  chooseTime,
+  fillDetails,
+  guestEmail,
+  openAnotherDay,
+  timeButtons,
+  timeList,
+} from "./support/booking";
 import { expect, test, waitForEmails } from "./fixtures";
 
 test("a guest books a time from the host's profile, and it's gone for the next guest", async ({
@@ -145,9 +153,9 @@ test("picking another day from the details form keeps what the guest typed", asy
   const email = guestEmail("Ada");
   await fillDetails(guest, "Ada Lovelace", email);
 
-  // Another day in the calendar, while the form is open: back to that day's times.
-  const days = guest.getByRole("button", { name: /\d+ times? available$/, pressed: false });
-  await days.first().click();
+  // Another day in the calendar, while the form is open: back to that day's times. (In the next month if this
+  // one has no other day left: CI failed on a Saturday night, 28 November, with only Monday the 30th.)
+  await openAnotherDay(guest);
   await timeButtons(guest).first().click();
   await guest.getByRole("button", { name: "Continue" }).click();
 

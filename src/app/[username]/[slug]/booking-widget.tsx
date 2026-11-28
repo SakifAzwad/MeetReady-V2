@@ -456,10 +456,18 @@ function Scheduler({
                 canGoBack={compareMonths(visible, thisMonth) > 0}
                 onMonthChange={(m) => {
                   picks.current++;
-                  setMonth(m);
-                  setSelectedDate(null);
-                  setSelectedSlot(null);
-                  setStep("pick");
+                  const typed = typedDetails();
+                  const changeMonth = () => {
+                    if (typed) setDraft(typed);
+                    setMonth(m);
+                    setSelectedDate(null);
+                    setSelectedSlot(null);
+                    setStep("pick");
+                  };
+                  // The same as picking a day: leaving the form for another month keeps what was typed
+                  // (Day 31 story 5: the Day 20 fix covered days, not months, and a month change dropped it).
+                  if (step === "details") go("step-back", changeMonth);
+                  else changeMonth();
                 }}
                 availableDates={byDate}
                 activeDate={activeDate}

@@ -476,4 +476,7 @@ Read this first in a new chat. It replaces the long Days 1–31 conversations. D
 - **A value whose shape stops fitting a case must fail loudly** (Day 31 story 2: a flat busy list for round-robin
   throws). Apply a safety rule at the level it protects (story 3: an unreadable calendar removes one host).
 - **E2E on the booking page:** times outside the guest's 8 AM–8 PM fold away (Day 9); email HTML escapes `'` as
-  `&#x27;`. Check what the page shows before calling a failure a bug (Day 31 story 4).
+  `&#x27;`. Check what the page shows before calling a failure a bug (Day 31 story 4). Never assume the visible
+  month has another bookable day: on the last weekday of a month it doesn't. Use `openRoomyDay` /
+  `openAnotherDay` (they move to the next month), and wait for the new month by name (Day 31 story 5). Leaving the
+  details form for another day OR month keeps the typed draft.

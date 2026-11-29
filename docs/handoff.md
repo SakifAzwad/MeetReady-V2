@@ -263,7 +263,7 @@ Read this first in a new chat. It replaces the long Days 1–31 conversations. D
     per-host clocks), band `teamMode="any"` ("Someone on the team is working …", "Someone/Nobody is working"),
     public team page "With one of …", dashboard team page "Last 30 days: Ada 1, Grace 1" (`listTeamEventTypes`
     → `hosts[].recent`). `bookingEventInfo` treats a one-host team meeting as that person (hostName). No migration.
-- **Numbers:** 890 unit tests (+ 14 race tests on real Postgres) + 57 E2E tests + 6 smoke tests + 14 evals (14/14 on Groq, Sakif's `eval.log`,
+- **Numbers:** 893 unit tests (+ 14 race tests on real Postgres) + 57 E2E tests + 6 smoke tests + 14 evals (14/14 on Groq, Sakif's `eval.log`,
   18 Nov); typecheck, lint, format, `drizzle-kit check` and build all green. 17 migrations (0000–0016).
 - **Live:** <https://meetreadyv2.vercel.app> (Vercel project `meetreadyv2`), demo booking page
   `/sakifazwad18/intro`. Neon project `meetready`, AWS US East 1, Postgres 18; a branch per preview. Set up with
@@ -480,3 +480,6 @@ Read this first in a new chat. It replaces the long Days 1–31 conversations. D
   month has another bookable day: on the last weekday of a month it doesn't. Use `openRoomyDay` /
   `openAnotherDay` (they move to the next month), and wait for the new month by name (Day 31 story 5). Leaving the
   details form for another day OR month keeps the typed draft.
+- **`EventInfo.team` routes the widget's requests** (`ownerOf` → `/api/slots?team=…`) as well as naming the host:
+  never drop it to change wording. A one-host team meeting (round-robin) keeps `team` and is named by its host
+  (`bookingEventInfo`, `shortName`). "Has co-hosts" is `coHosts.length > 0`, not `team !== null` (Day 31 story 6).

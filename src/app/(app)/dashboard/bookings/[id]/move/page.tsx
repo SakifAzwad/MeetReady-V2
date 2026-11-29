@@ -50,7 +50,9 @@ async function MoveBody({ params }: Pick<PageProps<"/dashboard/bookings/[id]/mov
       <p className="text-muted-foreground text-sm">
         {b.eventTitle} with {b.guestName}. They&apos;ll get an email from MeetReady with the new time and a
         link to change it again.
-        {b.team && " The other hosts are told too, and the new time must suit all of them."}
+        {/* Only with co-hosts: a round-robin meeting (Day 31) is a team meeting with one host. */}
+        {(b.coHosts?.length ?? 0) > 0 &&
+          " The other hosts are told too, and the new time must suit all of them."}
       </p>
     </div>
   );

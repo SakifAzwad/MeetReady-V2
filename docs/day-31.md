@@ -26,6 +26,8 @@
 - **Follow-up (CI, Saturday night 28 Nov):** an older E2E test assumed the calendar's month had a second day with
   times; on the last weekday of a month it waited forever. Fixing the test then found a real bug: changing month
   from the details form dropped what the guest had typed (Story 5).
+- **Follow-up (found by Sakif on the live site):** moving a round-robin meeting said "Couldn't load times", and the
+  Move page said "the other hosts are told too". Both fixed, with the move added to the E2E test (Story 6).
 
 ## 1. Decisions (Sakif's picks, from the options proposed)
 
@@ -180,6 +182,28 @@ screen.)
 day, wherever it is) instead of assuming the calendar's shape. And when a fix covers one path to a state (picking a
 day), look for the other paths to the same state (changing month): the bug was there since Day 20, hidden by the
 same assumption.
+
+### 6. "Couldn't load times": one object, two jobs (found by Sakif on the live site, after Day 31)
+
+**Problem:** on the live site, the Move page for a round-robin meeting showed "Couldn't load times", and above it
+"The other hosts are told too, and the new time must suit all of them", for a meeting with one host. The guest's
+Reschedule had the same problem. The cause was a Day 31 change. `bookingEventInfo` builds what the booking widget
+needs for a move, and I'd made it drop `team` for a one-host team meeting, so the widget's sentences would say
+"Sakif works 9–5" instead of the team's name. But the same `team` field is what `ownerOf` reads to decide WHERE
+the widget fetches times: without it the request went to `/api/slots?username=sakifazwad18&slug=demo`, Sakif's
+own event type "demo", which doesn't exist: 404. The page text checked `b.team` ("it's a team meeting") where it
+meant "it has co-hosts". Every test missed it: the unit test moved the meeting through the server function
+directly, and the E2E test never opened the Move page for a round-robin meeting.
+
+**What I did:** `bookingEventInfo` always keeps `team` for a team meeting (it routes the requests) and only changes
+the name: one host → that person's name; `shortName` does the same. The Move page mentions other hosts only when
+there are co-hosts. The round-robin E2E test now has a step 5: Grace opens Move for her meeting, sees only her own
+hours (no 9 AM Dhaka, Sakif's), moves it, and it stays hers. That step failed first ("other hosts", then no times)
+and passes now, 3 runs in a row. A unit test pins `ownerOf` for personal, round-robin and collective moves.
+
+**Lesson:** when one field answers two questions (where to send the request, and what to call the host), changing
+it for one answer breaks the other. Keep routing and display apart, and test the path the user takes (the page),
+not only the function underneath it.
 
 ## 4. Known limits
 

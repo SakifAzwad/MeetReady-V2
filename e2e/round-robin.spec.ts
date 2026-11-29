@@ -104,4 +104,22 @@ test("round-robin: anyone's free times, one host per booking, shared in turn", a
   await signInAs(gracePage.context(), grace);
   await gracePage.goto("/dashboard/bookings");
   await expect(gracePage.getByText(/^Demo with (Ada Lovelace|Alan Turing)$/)).toHaveCount(1);
+
+  // 5. Grace moves her meeting from the Move page: her own times only (it stays hers), and no "other hosts".
+  // (Day 31 story 6: this page said "Couldn't load times" for a round-robin meeting.)
+  await gracePage.getByRole("link", { name: /^Move the meeting with/ }).click();
+  await expect(gracePage.getByRole("heading", { name: "Move a meeting", level: 1 })).toBeVisible();
+  await expect(gracePage.getByText(/other hosts/)).toHaveCount(0);
+  await openRoomyDay(gracePage);
+  const offered = await timeButtons(gracePage).allInnerTexts();
+  expect(offered).not.toContainEqual(expect.stringMatching(/^9:00 AM/)); // Sakif's hours, not hers
+  await timeButtons(gracePage).nth(1).click();
+  await gracePage.getByRole("button", { name: "Continue" }).click();
+  await gracePage.getByRole("button", { name: "Confirm new time" }).click();
+  await expect(gracePage.getByRole("heading", { name: "Meeting moved" })).toBeVisible();
+  const moved = await db.query<{ host_id: string }>(
+    `select host_id from bookings where guest_email = any($1) and rescheduled_at is not null`,
+    [[a.email, b.email]],
+  );
+  expect(moved.rows.map((r) => r.host_id)).toEqual([grace.id]);
 });

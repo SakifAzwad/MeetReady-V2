@@ -33,19 +33,18 @@ export function bookingEventInfo(b: MovableBooking): EventInfo {
     hostTimeZone: b.hostTimeZone,
     locationLabel: locationText(b),
   };
-  // A personal booking, or (Day 31) a team meeting with one host, a round-robin one: moving it is
-  // moving a meeting with that person, so the widget speaks of them, not the team.
-  if (!b.team || (b.coHosts ?? []).length === 0) return { ...common, hostName: b.organizerName };
+  if (!b.team) return { ...common, hostName: b.organizerName };
+  const hosts = [
+    { name: b.organizerName, timeZone: b.hostTimeZone },
+    ...(b.coHosts ?? []).map((h) => ({ name: h.name, timeZone: h.timeZone })),
+  ];
   return {
     ...common,
-    // For a team, sentences name the team ("You're booked with Acme Sales"), as on its booking page.
-    hostName: b.team.name,
-    team: {
-      ...b.team,
-      hosts: [
-        { name: b.organizerName, timeZone: b.hostTimeZone },
-        ...(b.coHosts ?? []).map((h) => ({ name: h.name, timeZone: h.timeZone })),
-      ],
-    },
+    // For a team, sentences name the team ("You're booked with Acme Sales"), as on its booking page. A team
+    // meeting with ONE host (round-robin, Day 31) is a meeting with that person, so they're named instead.
+    hostName: hosts.length === 1 ? b.organizerName : b.team.name,
+    // Always kept for a team meeting, even with one host: it's what sends the widget's requests to the
+    // TEAM's event type (/api/slots?team=…). Without it they went to the organizer's own (Day 31 story 6).
+    team: { ...b.team, hosts },
   };
 }

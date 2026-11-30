@@ -6,8 +6,25 @@ One list for everything deferred or decided against, so nothing from the reviews
 ## Next, in order
 
 1. **Push Day 32** (the assistant on team pages; no migration), then runbook step 25 and `npm run eval`.
-2. **Pick from the list below.** Suggested next: a public API with keys (Phase 3). The domain day waits until a
-   domain is bought.
+2. **The Flutter host app (decided 30 Nov 2026; Sakif is applying for a job that asks for Flutter).** A companion
+   app for HOSTS (not guests) in `mobile/` in this repo, Android only for now (he develops on Windows), Dart kept
+   iOS-ready. Days A–C first, D later:
+   - **Day A, backend:** a versioned REST API (`/api/v1/me`, event types, bookings list and detail, cancel with a
+     reason, no-show) with an OpenAPI spec, authorized by the EXISTING OAuth server (Day 21: PKCE, refresh tokens,
+     consent page, `bookings:read`/`bookings:write`); the app registered as a public OAuth client with a redirect
+     to the app. Same rules as the web (session-free, scoped to the token's user, Zod, IDOR tests). This also
+     covers the backlog's "public API" (keys can come later).
+   - **Day B, Flutter:** skeleton (Riverpod, go_router, dio, freezed + json_serializable), sign-in with
+     `flutter_appauth` (system browser, PKCE), tokens in `flutter_secure_storage` with refresh, today/week agenda on
+     the host's clock.
+   - **Day C, Flutter:** meeting details (guest, answers, AI brief, Meet link), cancel and no-show, error and
+     offline states, unit and widget tests, a GitHub Actions job (paths filter on `mobile/`) running
+     `flutter analyze` + `flutter test` and building the APK as an artifact.
+   - **Day D (optional):** push notifications for new bookings (Firebase Cloud Messaging, sent from the jobs).
+   - **Constraint:** Claude's cloud workspace can't download Flutter or pub.dev packages, so Flutter code is run first
+     on Sakif's laptop (Windows, Android Studio, emulator or his phone); CI runs it after that. Each day doc
+     explains the Flutter side (widgets, state, async, navigation) as carefully as the backend.
+3. **Then pick from the list below.** The domain day waits until a domain is bought.
 
 Done: custom booking questions (Day 10), the last Phase 1 feature; browser tests in CI (Day 11); deploy-ready
 code and runbook (Day 12); live at <https://meetreadyv2.vercel.app> since 12 Nov 2026; error monitoring (Day 13);

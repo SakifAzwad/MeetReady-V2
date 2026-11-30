@@ -283,8 +283,10 @@ Read this first in a new chat. It replaces the long Days 1–32 conversations. D
 ## Next (from `docs/backlog.md`)
 
 1. **Sakif:** push Day 32 (no migration), then runbook step 25 and `npm run eval` (expect 16/16).
-2. **Pick the next day from the backlog** (suggested: a public API with keys). The domain day waits until a domain
-   is bought.
+2. **Next: the Flutter host app (Days A–C, then D).** The full plan and Sakif's decisions are in
+   `docs/backlog.md` → "Next, in order". Start with Day A (REST API v1 on the existing OAuth server): propose the
+   plan with open questions first, as usual. Flutter can't be run in Claude's workspace (no SDK downloads): Sakif
+   runs it on Windows.
 3. Email: Resend's test sender only reaches Sakif's own address until he buys a domain (planned).
 
 ## How Sakif works

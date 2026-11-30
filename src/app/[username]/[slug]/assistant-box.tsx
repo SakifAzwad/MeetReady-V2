@@ -9,6 +9,7 @@ import { cityName } from "@/lib/scheduling/daylight";
 import type { Slot } from "@/lib/scheduling/generate-slots";
 import { tooManyAttempts } from "@/lib/rate-limit-text";
 import { cn } from "@/lib/utils";
+import type { BookingOwner } from "@/lib/booking-owner";
 import { askAssistantAction } from "./actions";
 
 type Answer = Awaited<ReturnType<typeof askAssistantAction>>;
@@ -54,17 +55,21 @@ function show(answer: Answer): Shown {
  * from the calendar myself". The grid's selection is the grid's: kept.
  */
 export function AssistantBox({
-  username,
+  owner,
   slug,
   hostName,
+  team,
   timeZone,
   hour12,
   selected,
   onPick,
 }: {
-  username: string;
+  /** Whose page: a host's or (Day 32) a team's, as the booking requests say it. */
+  owner: BookingOwner;
   slug: string;
   hostName: string;
+  /** Day 32: a team's page. The note says "the team's" free times, not one person's. */
+  team?: boolean;
   /** The widget's timezone, sent as the guest's own (they can name another in the message). */
   timeZone: string;
   hour12: boolean;
@@ -90,7 +95,7 @@ export function AssistantBox({
     setPending(true);
     let next: Shown;
     try {
-      next = show(await askAssistantAction({ username, slug, message, timeZone }));
+      next = show(await askAssistantAction({ ...owner, slug, message, timeZone }));
     } catch {
       // The request itself failed (offline, a deploy in between): same message as a model failure.
       next = { kind: "error", message: COULD_NOT_ANSWER };
@@ -177,7 +182,8 @@ export function AssistantBox({
               <p className="text-sm">{shown.reply}</p>
               <p className="text-muted-foreground mt-1 text-xs">
                 Reply written by AI.{" "}
-                {shown.slots.length > 0 && `The times are ${firstName}'s real free times.`}
+                {shown.slots.length > 0 &&
+                  `The times are ${team ? "the team's" : `${firstName}'s`} real free times.`}
               </p>
             </div>
             {shown.slots.length > 0 && (

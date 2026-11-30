@@ -4,6 +4,7 @@ import { Reveal } from "@/components/motion";
 import { PoweredBy } from "@/components/site/powered-by";
 import { db } from "@/db";
 import { LOCATION_LABELS } from "@/lib/validation/event-type";
+import { assistantEnabled } from "@/server/ai";
 import { getTeamEventType } from "@/server/booking";
 import { BookingWidget } from "@/app/[username]/[slug]/booking-widget";
 
@@ -58,7 +59,8 @@ async function TeamBookingCard({ params }: { params: Params }) {
         },
       }}
       questions={{ questions: eventType.questions, questionsVersion: eventType.questionsVersion }}
-      assistant={false}
+      // Day 32: the assistant searches the team's free times (everyone's, or anyone's for round-robin).
+      assistant={assistantEnabled}
     />
   );
 }

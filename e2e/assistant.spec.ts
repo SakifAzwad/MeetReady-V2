@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import type { Page } from "@playwright/test";
 import { fillDetails, guestEmail, timeButtons, timeList } from "./support/booking";
-import { expect, fakeGroq, test } from "./fixtures";
+import { createHost, expect, fakeGroq, test } from "./fixtures";
 
 /*
  * Day 20: the booking assistant's box on the public booking page. The model is
@@ -242,4 +242,61 @@ test("a suggested time someone books in the meantime: picking it says so instead
   await suggestions(guest).nth(1).click();
   await expect(selectedTime(guest)).toHaveText(/1:00 PM/);
   await expect(guest.getByText("Someone just booked that time. Pick another one.")).toHaveCount(0);
+});
+
+test("on a team's page (everyone together), it suggests only the times every host is free", async ({
+  host,
+  hostPage,
+  newGuest,
+  db,
+}) => {
+  // Day 32. Sakif works 9–5 in Dhaka, Grace 9–5 in London: together only 3–5 PM in Dhaka.
+  const grace = await createHost(db);
+  await db.query(`update "user" set name = 'Grace Hopper', time_zone = 'Europe/London' where id = $1`, [
+    grace.id,
+  ]);
+  const slug = `acme-${randomBytes(3).toString("hex")}`;
+  const { rows } = await db.query<{ id: string }>(
+    `insert into teams (slug, name) values ($1, 'Acme Sales') returning id`,
+    [slug],
+  );
+  const teamId = rows[0]!.id;
+  await db.query(
+    `insert into team_members (team_id, user_id, role) values ($1, $2, 'owner'), ($1, $3, 'member')`,
+    [teamId, host.id, grace.id],
+  );
+  await hostPage.goto(`/dashboard/teams/${teamId}/event-types/new`);
+  await hostPage.getByLabel("Title").fill("Team intro");
+  await hostPage.getByRole("button", { name: "Create event type" }).click();
+  await expect(hostPage).toHaveURL(new RegExp(`/dashboard/teams/${teamId}$`));
+
+  const day = weekdayAhead();
+  const marker = fakeGroq.marker();
+  // The whole day: the tool, not the model, keeps it to the shared hours.
+  await fakeGroq.script(marker, {
+    search: { from: day, to: day, earliest: null, latest: null, timeZone: null },
+    reply: "Here are some times when the whole team is free.",
+  });
+  const started = new Date();
+
+  const guest = await newGuest();
+  await guest.goto(`/team/${slug}/team-intro`);
+  await ask(guest, `Any time that day (${marker})`);
+  await expect(box(guest).getByText("Here are some times when the whole team is free.")).toBeVisible();
+  await expect(box(guest).getByText(/The times are the team's real free times\./)).toBeVisible();
+  await expect(suggestions(guest)).toHaveCount(3);
+  for (const text of await suggestions(guest).allInnerTexts()) {
+    expect(text).toMatch(/\b(3|4):(00|30) PM\b/); // inside 3–5 PM, never only Sakif's morning
+  }
+
+  // Picking one selects it on the team's own grid.
+  await suggestions(guest).first().click();
+  await expect(timeList(guest)).toHaveAccessibleName(new RegExp(dayName(day)));
+
+  // Logged under no host: a team's page is no one person's (and it spent the team's budget, not Sakif's).
+  const calls = await db.query(
+    `select host_id from ai_calls where feature = 'booking_assistant' and created_at >= $1 and host_id is null`,
+    [started],
+  );
+  expect(calls.rows).toHaveLength(1);
 });

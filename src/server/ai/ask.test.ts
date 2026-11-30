@@ -116,7 +116,7 @@ describe("askAssistant", () => {
       error: "rate_limited",
       retryAfterSeconds: 3600,
     });
-    expect(limit).toHaveBeenCalledWith("host");
+    expect(limit).toHaveBeenCalledWith({ hostId: "host" });
     expect(model.doGenerateCalls).toHaveLength(0);
   });
 

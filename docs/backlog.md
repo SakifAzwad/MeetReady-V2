@@ -1,13 +1,13 @@
 # Backlog: what's not built yet, and why
 
 One list for everything deferred or decided against, so nothing from the reviews gets lost. Each item says
-**why it's waiting** and **when** it fits. Updated as days are delivered (last: Day 31).
+**why it's waiting** and **when** it fits. Updated as days are delivered (last: Day 32).
 
 ## Next, in order
 
-1. **Push Day 31** (round-robin; no migration), then runbook step 24.
-2. **Pick from the list below.** Team scheduling is done (Days 28–31). The domain day waits until a domain is
-   bought.
+1. **Push Day 32** (the assistant on team pages; no migration), then runbook step 25 and `npm run eval`.
+2. **Pick from the list below.** Suggested next: a public API with keys (Phase 3). The domain day waits until a
+   domain is bought.
 
 Done: custom booking questions (Day 10), the last Phase 1 feature; browser tests in CI (Day 11); deploy-ready
 code and runbook (Day 12); live at <https://meetreadyv2.vercel.app> since 12 Nov 2026; error monitoring (Day 13);
@@ -28,7 +28,8 @@ as a popup (Day 27), which completes Phase 2; teams with an owner and members, a
 (Day 29, part 2); team meetings for every host: Google with the co-hosts invited, moves by the guest or any host,
 and team meetings on every host's Bookings page, week view, Insights, assistant and webhooks (Day 30, part 3);
 round-robin team event types: any host's free times, one host per booking, fewest recent bookings first, fair
-under concurrency (Day 31).
+under concurrency (Day 31); the booking assistant on team pages, searching the team's own free times, with its own
+budget per team (Day 32).
 
 ## Ideas from reviews, deferred
 
@@ -70,7 +71,6 @@ under concurrency (Day 31).
 | **An admin role** (manage members without owning)                                   | Day 28 | Owner and member cover a small team (Sakif's pick). The role is a column with an enum, so a third value is a migration plus the checks in `src/server/teams.ts`.                                                                                                                                                                                                                                     | With bigger teams                                  |
 | **Change a team's address** (slug)                                                  | Day 28 | Only the name can change. A new slug breaks every link already shared (and embeds); it would need redirects from the old one.                                                                                                                                                                                                                                                                        | When a team asks                                   |
 | **Email invites**                                                                   | Day 28 | Links are copied and sent by the owner. Emailing them needs a domain: Resend's test sender only reaches Sakif.                                                                                                                                                                                                                                                                                       | The domain day                                     |
-| **The booking assistant on team pages**                                             | Day 29 | It searches one host's calendar (`getPublicEventType` by username). Teams need it to search the collective free times instead, and its own lines in `LIMITS` per team.                                                                                                                                                                                                                               | After round-robin                                  |
 | **Embedding a team's page**                                                         | Day 29 | `/embed/{username}/{slug}` only. A team route needs the embed page to resolve teams too, and a snippet in the team's Embed dialog.                                                                                                                                                                                                                                                                   | When a team asks                                   |
 | **Any connected host holds a team meeting's event**                                 | Day 30 | Today only the organizer's calendar gets it (co-hosts invited); with no calendar on the organizer, nobody's does. Letting the first host with a calendar hold it needs a column for which calendar holds each event (updates and deletes must go to the same one), and changes to the backfill on connect and to Retry.                                                                              | If organizers often have no calendar               |
 | **Remove a host from one meeting** (or from future meetings when they leave a team) | Day 30 | Leaving a team stops new bookings; meetings already booked keep them (the guest was promised them; Sakif's pick). Removing someone means deleting their `booking_hosts` row, telling the guest and the others, and updating Google's attendees (a PATCH that replaces the list).                                                                                                                     | When a team asks                                   |
@@ -147,7 +147,7 @@ under concurrency (Day 31).
   - recurring bookings;
   - English and Bangla.
 - **AI:**
-  - booking assistant (done: server Day 19, suggest-only; box on the booking page Day 20);
+  - booking assistant (done: server Day 19, suggest-only; box on the booking page Day 20; team pages Day 32);
   - MCP server (done: reading Day 21, booking Day 22, cancel and move Day 24);
   - meeting brief for the host (done, Day 18);
   - email-to-booking;

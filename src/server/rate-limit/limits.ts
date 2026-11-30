@@ -56,6 +56,8 @@ export const LIMITS = {
    */
   ai_assistant_ip: { tokens: 10, windowMs: 10 * MINUTE },
   ai_assistant_host: { tokens: 200, windowMs: 24 * 60 * MINUTE },
+  /** Day 32: a team's page has its own budget, so a busy team page never spends its organizer's. */
+  ai_assistant_team: { tokens: 200, windowMs: 24 * 60 * MINUTE },
   ai_assistant_all: { tokens: 100, windowMs: 24 * 60 * MINUTE },
   /**
    * The MCP server (Day 21): tool calls per host, from all their connected

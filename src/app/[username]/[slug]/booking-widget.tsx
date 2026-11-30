@@ -405,9 +405,10 @@ function Scheduler({
           {assistant && !reschedule && (
             <div className={phoneHidden}>
               <AssistantBox
-                username={event.username}
+                owner={ownerOf(event)}
                 slug={event.slug}
                 hostName={event.hostName}
+                team={event.team !== undefined}
                 timeZone={timeZone}
                 hour12={hour12}
                 selected={selectedSlot}

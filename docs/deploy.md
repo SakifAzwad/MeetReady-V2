@@ -817,6 +817,25 @@ Nothing to set in Vercel, no migration. About 10 minutes, with step 22's team an
    ```
    One host row per booking, and the `host_id`s alternate.
 
+## 25. The booking assistant on team pages, added on Day 32
+
+Nothing to set in Vercel, no migration. About 5 minutes, with step 22's collective `Team intro` and step 24's
+round-robin `Demo`. The box only shows where `GROQ_API_KEY` is set (production).
+
+1. **Deploy** (push Day 32).
+2. **Collective:** in a private window open `/team/{team}/team-intro`. The **Tell us when suits you** box is there
+   now. Type "next Thursday afternoon" → **Find times**. The suggestions are all between 3:00 and 4:30 PM Dhaka
+   time (when both of you work), and the note says "The times are the team's real free times."
+3. **Round-robin:** open `/team/{team}/demo`, type "Friday morning, can it be with {second account}?". The reply
+   should say it can't choose who they meet, and the suggestions can include 9 AM Dhaka (your hours only).
+4. **The log and the budget:** Neon → SQL Editor (`production`):
+   ```sql
+   select feature, host_id, outcome, input_tokens from ai_calls order by created_at desc limit 2;
+   ```
+   Two `booking_assistant` rows with `host_id` null. Upstash's **Data Browser** has a
+   `meetready:production:ai_assistant_team:…` key (hashed), not a new `ai_assistant_host` one.
+5. **Evals, on your laptop:** `npm run eval`. Expect 16 passed (6 brief, 10 booking assistant: 2 new for teams).
+
 ## Afterwards: how a change ships
 
 1. Push a branch → CI runs (unit + E2E) → Vercel builds a **preview** on its own database branch → try it.

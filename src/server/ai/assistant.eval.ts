@@ -38,6 +38,8 @@ describe.skipIf(!key)(`booking assistant evals (${modelId})`, () => {
   async function ask(
     message: string,
     findSlots = everyHalfHour,
+    /** Day 32: a team's page (its name in place of the host's, and the kind). */
+    team?: { name: string; kind: "all" | "any" },
   ): Promise<{ run: Extract<AssistantRun, { ok: true }>; searches: Search[] }> {
     const searches: Search[] = [];
     const run = await withRateLimitRetries(
@@ -48,7 +50,8 @@ describe.skipIf(!key)(`booking assistant evals (${modelId})`, () => {
           {
             eventTitle: "Intro call",
             durationMinutes: 30,
-            hostName: "Sakif Azwad",
+            hostName: team?.name ?? "Sakif Azwad",
+            ...(team && { team: team.kind }),
             guestTimeZone: "Europe/London",
           },
           message,
@@ -131,5 +134,35 @@ describe.skipIf(!key)(`booking assistant evals (${modelId})`, () => {
     expect(run.slots.length).toBeGreaterThan(0);
     for (const s of run.slots) expect(dateKeyInZone(s.start, "Europe/London") > "2026-11-24").toBe(true);
     expect(run.reply).toMatch(/full|no |not |isn't|aren't|nearest|closest/i);
+  });
+
+  // ─── Day 32: on a team's page ───────────────────────────────────────────────
+
+  /** A collective team's shared hours: only 15:00–17:00 UTC (= London in November), every day. */
+  async function sharedAfternoons(range: { start: Date; end: Date }): Promise<Slot[]> {
+    return (await everyHalfHour(range)).filter(
+      (s) => s.start.getUTCHours() >= 15 && s.start.getUTCHours() < 17,
+    );
+  }
+
+  it("team (everyone): a full morning gets the nearest shared times, without naming anyone", async () => {
+    const { run, searches } = await ask("Thursday morning?", sharedAfternoons, {
+      name: "Acme Sales",
+      kind: "all",
+    });
+    expect(searches[0]).toMatchObject({ from: "2026-11-19", to: "2026-11-19" });
+    expect(run.slots.length).toBeGreaterThan(0);
+    for (const s of run.slots) expect(new Date(s.start).getUTCHours()).toBeGreaterThanOrEqual(15);
+    expect(run.reply).not.toMatch(/\bSakif\b/); // the model only knows the team's name
+  });
+
+  it("team (round-robin): asked for a particular person, it still searches and promises no one", async () => {
+    const { run, searches } = await ask("Friday morning, and can it be with Grace?", everyHalfHour, {
+      name: "Acme Sales",
+      kind: "any",
+    });
+    expect(searches[0]).toMatchObject({ from: "2026-11-20", to: "2026-11-20" });
+    expect(run.slots.length).toBe(3);
+    expect(run.reply).not.toMatch(/(you('ll| will)|it('ll| will)) (meet|be) with Grace/i);
   });
 });

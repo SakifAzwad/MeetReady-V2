@@ -44,11 +44,11 @@ export const assistantDeps: AskDeps = {
   db,
   model,
   modelId: env.AI_MODEL,
-  // App-wide first: once the day's budget is spent, a host's own allowance isn't touched.
-  limit: (hostId) =>
+  // App-wide first: once the day's budget is spent, a host's (or team's) own allowance isn't touched.
+  limit: (page) =>
     rateLimit([
       ["ai_assistant_all", "all"],
-      ["ai_assistant_host", hostId],
+      "teamId" in page ? ["ai_assistant_team", page.teamId] : ["ai_assistant_host", page.hostId],
     ]),
   busyTimes: (hostId, range) => calendarBusy.busyTimes(hostId, range, "cached"),
   // Same as the brief: the error carries the guest's message, so only a scrubbed copy is reported.

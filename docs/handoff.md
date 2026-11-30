@@ -1,7 +1,7 @@
-# Handoff: starting a new chat (after Day 31)
+# Handoff: starting a new chat (after Day 32)
 
-Read this first in a new chat. It replaces the long Days 1–31 conversations. Details live in `docs/day-01.md` …
-`docs/day-31.md`; the plan lives in `docs/backlog.md`.
+Read this first in a new chat. It replaces the long Days 1–32 conversations. Details live in `docs/day-01.md` …
+`docs/day-32.md`; the plan lives in `docs/backlog.md`.
 
 ## Where things stand
 
@@ -263,8 +263,17 @@ Read this first in a new chat. It replaces the long Days 1–31 conversations. D
     per-host clocks), band `teamMode="any"` ("Someone on the team is working …", "Someone/Nobody is working"),
     public team page "With one of …", dashboard team page "Last 30 days: Ada 1, Grace 1" (`listTeamEventTypes`
     → `hosts[].recent`). `bookingEventInfo` treats a one-host team meeting as that person (hostName). No migration.
-- **Numbers:** 893 unit tests (+ 14 race tests on real Postgres) + 57 E2E tests + 6 smoke tests + 14 evals (14/14 on Groq, Sakif's `eval.log`,
-  18 Nov); typecheck, lint, format, `drizzle-kit check` and build all green. 17 migrations (0000–0016).
+  - Booking assistant on team pages (Day 32): `assistantRequestSchema` takes `username` OR `team` (+ slug);
+    `askAssistant` uses `resolveEventType`, and its tool searches through `findSlots` in `ask.ts`, which mirrors
+    `/api/slots` by kind (collective: `hostsBusyTimes`, fail closed; round-robin: `busyByHost`; then
+    `getBookingCalendar`). `AssistantSubject.team` (`"all"` | `"any"`): the prompt names the team ("…with Acme
+    Sales, a team") and the kind, never host names; round-robin adds "You can't choose which host…". `limit` takes
+    `{ hostId }` or `{ teamId }` → `ai_assistant_team` (200/day per team). `ai_calls.host_id` null for team
+    requests. `AssistantBox` takes `owner` (`ownerOf(event)`) and `team`; the team event page passes
+    `assistant={assistantEnabled}`. 16 evals (2 for teams).
+- **Numbers:** 900 unit tests (+ 14 race tests on real Postgres) + 58 E2E tests + 6 smoke tests + 16 evals (14/14
+  on Groq on 18 Nov; the 2 team evals from Day 32 not run yet); typecheck, lint, format, `drizzle-kit check` and
+  build all green. 17 migrations (0000–0016).
 - **Live:** <https://meetreadyv2.vercel.app> (Vercel project `meetreadyv2`), demo booking page
   `/sakifazwad18/intro`. Neon project `meetready`, AWS US East 1, Postgres 18; a branch per preview. Set up with
   `docs/deploy.md`.
@@ -273,8 +282,9 @@ Read this first in a new chat. It replaces the long Days 1–31 conversations. D
 
 ## Next (from `docs/backlog.md`)
 
-1. **Sakif:** push Day 31 (no migration), then runbook step 24.
-2. **Pick the next day from the backlog** (team scheduling is done). The domain day waits until a domain is bought.
+1. **Sakif:** push Day 32 (no migration), then runbook step 25 and `npm run eval` (expect 16/16).
+2. **Pick the next day from the backlog** (suggested: a public API with keys). The domain day waits until a domain
+   is bought.
 3. Email: Resend's test sender only reaches Sakif's own address until he buys a domain (planned).
 
 ## How Sakif works
@@ -462,7 +472,7 @@ Read this first in a new chat. It replaces the long Days 1–31 conversations. D
 - **The landing page is documentation** (Day 28 follow-up: it still listed shipped features as "coming next").
   When a feature ships, update `FOR_HOSTS` / `FOR_GUESTS` / `AI_FEATURES` / `COMING` and the FAQ in
   `src/app/page.tsx` in the same change.
-- **`eval.log` is committed** (Sakif's eval output). Fine as evidence; regenerate it rather than editing it.
+- **`eval.log` was removed from the repo** (Sakif's call, after Day 31): eval results live on his laptop.
 - **Changing existing data (Day 30 story 4):** check it against its own facts (the meeting's `booking_hosts`), not
   today's settings (the event type's host list), or you offer what the constraint then refuses.
 - **A bug fixed once is a pattern (Day 30 story 2):** search for every copy. Anything that starts from a booking
@@ -480,6 +490,9 @@ Read this first in a new chat. It replaces the long Days 1–31 conversations. D
   month has another bookable day: on the last weekday of a month it doesn't. Use `openRoomyDay` /
   `openAnotherDay` (they move to the next month), and wait for the new month by name (Day 31 story 5). Leaving the
   details form for another day OR month keeps the typed draft.
+- **One answer, one code path (Day 32 story 1):** the assistant's search and the page's grid call the same functions
+  (`findSlots` ↔ `/api/slots`). A copy drifts with every change. Tell a model what it can't do, check it in an eval,
+  and make a wrong reply harmless by structure (story 2). `limits.test.ts` pins `LIMITS`: add new ones there too.
 - **`EventInfo.team` routes the widget's requests** (`ownerOf` → `/api/slots?team=…`) as well as naming the host:
   never drop it to change wording. A one-host team meeting (round-robin) keeps `team` and is named by its host
   (`bookingEventInfo`, `shortName`). "Has co-hosts" is `coHosts.length > 0`, not `team !== null` (Day 31 story 6).

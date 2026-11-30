@@ -111,10 +111,14 @@ export const slotsQuerySchema = z
     when: noIssuesYet,
   });
 
-/** The booking assistant (Days 19–20): one message from the guest, and where they are. */
-export const assistantRequestSchema = z.object({
-  username: z.string().trim().toLowerCase().min(1).max(30),
-  slug: z.string().trim().toLowerCase().min(1).max(80),
-  message: z.string().trim().min(2, "Tell us when suits you").max(300, "At most 300 characters"),
-  timeZone: timeZoneSchema,
-});
+/**
+ * The booking assistant (Days 19–20): one message from the guest, and where they are. Day 32: on a host's
+ * page or a team's, like the other booking requests (exactly one of username and team).
+ */
+export const assistantRequestSchema = z
+  .object({
+    ...owner,
+    message: z.string().trim().min(2, "Tell us when suits you").max(300, "At most 300 characters"),
+    timeZone: timeZoneSchema,
+  })
+  .refine(oneOwner, oneOwnerMessage());

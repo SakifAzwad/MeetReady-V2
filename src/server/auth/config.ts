@@ -20,6 +20,7 @@ import {
   user,
   verification,
 } from "@/db/schema";
+import { API_RESOURCE } from "@/lib/api";
 import { CONSENT_PATH, MCP_SCOPES, mcpUrl, OAUTH_SCOPES, REFRESH_SCOPE } from "@/lib/mcp";
 
 /** The MCP authorization server's settings that differ between deployments (Day 21). */
@@ -100,6 +101,9 @@ export function createAuth(
         loginPage: "/login",
         consentPage: CONSENT_PATH,
         resource: mcpUrl(authOptions.baseURL),
+        // Day 33: the REST API is a second resource, with its own audience. Only clients linked to it (the
+        // mobile app, migration 0017) may ask for its tokens; new assistants are linked to the MCP one only.
+        resources: [{ identifier: API_RESOURCE, name: "MeetReady API" }],
         scopes: [...OAUTH_SCOPES],
         // Only the browser flow and refreshing: no client_credentials (no machine acting as nobody).
         grantTypes: ["authorization_code", "refresh_token"],

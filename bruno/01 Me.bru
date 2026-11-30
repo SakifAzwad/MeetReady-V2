@@ -1,0 +1,15 @@
+meta {
+  name: Me
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/v1/me
+  body: none
+  auth: inherit
+}
+
+docs {
+  The signed-in host: name, email, username and `timeZone` (show every time on this clock).
+}

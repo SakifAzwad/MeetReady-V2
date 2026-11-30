@@ -1,0 +1,15 @@
+meta {
+  name: Mark no-show
+  type: http
+  seq: 6
+}
+
+put {
+  url: {{baseUrl}}/api/v1/bookings/{{bookingId}}/no-show
+  body: none
+  auth: inherit
+}
+
+docs {
+  Only for a confirmed meeting that has ended (else 409 not_changeable).
+}

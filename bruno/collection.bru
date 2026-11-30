@@ -1,0 +1,53 @@
+meta {
+  name: MeetReady API
+}
+
+auth {
+  mode: oauth2
+}
+
+auth:oauth2 {
+  grant_type: authorization_code
+  callback_url: io.github.sakifazwad.meetready:/oauth/callback
+  authorization_url: {{baseUrl}}/api/auth/oauth2/authorize
+  access_token_url: {{baseUrl}}/api/auth/oauth2/token
+  refresh_token_url: {{baseUrl}}/api/auth/oauth2/token
+  client_id: meetready-mobile
+  client_secret: 
+  scope: bookings:read bookings:write offline_access
+  state: 
+  pkce: true
+  credentials_placement: body
+  credentials_id: meetready
+  token_source: access_token
+  token_placement: header
+  token_header_prefix: Bearer
+  auto_fetch_token: true
+  auto_refresh_token: true
+}
+
+auth:oauth2:additional_params:auth_req:queryparams {
+  resource: urn:meetready:api
+}
+
+auth:oauth2:additional_params:access_token_req:body {
+  resource: urn:meetready:api
+}
+
+auth:oauth2:additional_params:refresh_token_req:body {
+  resource: urn:meetready:api
+}
+
+docs {
+  # MeetReady API (Day 33)
+  
+  Signs in exactly as the mobile app will: the public client `meetready-mobile`, PKCE, and
+  `resource=urn:meetready:api` (without it, the token isn't for this API and every call is a 401).
+  
+  1. Pick the environment (Local or Production) at the top right.
+  2. Send any request. Bruno opens a window: sign in with Google, then Allow on MeetReady's page.
+     Bruno catches the redirect to the app's address itself; nothing needs to listen there.
+  3. Tokens refresh by themselves. Each refresh token works once (they rotate).
+  
+  The full contract: `{{baseUrl}}/api/v1/openapi.json`. Guide: docs/api.md.
+}

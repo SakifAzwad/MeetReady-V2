@@ -344,7 +344,7 @@ test("README screenshots", async ({ host, db, browser }) => {
   await showLiveAddress(hostPage);
   await hostPage.waitForTimeout(600);
   await hostPage.screenshot({ path: path.join(OUT, "dashboard.png") });
-  // The "AI assistants" section, with a margin of page around it.
+  // The "Connected apps" section (AI assistants, Day 21; the app too since Day 33), with a margin around it.
   const section = await hostPage.locator('section[aria-labelledby="assistants-heading"]').boundingBox();
   await hostPage.screenshot({
     path: path.join(OUT, "dashboard-assistants.png"),

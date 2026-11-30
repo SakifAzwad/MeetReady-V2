@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { oauthClient, oauthConsent, oauthRefreshToken, user } from "@/db/schema";
 import type { Database } from "@/db/types";
+import { MOBILE_CLIENT } from "@/lib/api";
 import { createTestDb } from "@/test/db";
 import {
   clientIdentity,
@@ -56,6 +57,7 @@ describe("clientIdentity", () => {
     expect(clientIdentity({ clientId: CLAUDE, name: "Claude" })).toEqual({
       name: "Claude",
       verifiedHost: "claude.ai",
+      firstParty: false,
     });
   });
 
@@ -63,6 +65,7 @@ describe("clientIdentity", () => {
     expect(clientIdentity({ clientId: "dcr-abc123", name: "Totally Claude" })).toEqual({
       name: "Totally Claude",
       verifiedHost: null,
+      firstParty: false,
     });
     expect(clientIdentity({ clientId: "dcr-abc123", name: null }).name).toBe("An unnamed app");
   });
@@ -70,11 +73,20 @@ describe("clientIdentity", () => {
   it("doesn't count a plain-http client id as verified", () => {
     expect(clientIdentity({ clientId: "http://evil.example/meta", name: "X" }).verifiedHost).toBeNull();
   });
+
+  it("knows MeetReady's own app by its client id, whatever name a row says (Day 33)", () => {
+    expect(clientIdentity({ clientId: MOBILE_CLIENT.id, name: "MeetReady app" }).firstParty).toBe(true);
+    expect(clientIdentity({ clientId: "dcr-abc123", name: "MeetReady app" }).firstParty).toBe(false);
+  });
 });
 
 describe("connected assistants", () => {
   it("shows the consent page who's asking, and nothing for an unknown or disabled client", async () => {
-    expect(await getConsentClient(db, CLAUDE)).toEqual({ name: "Claude", verifiedHost: "claude.ai" });
+    expect(await getConsentClient(db, CLAUDE)).toEqual({
+      name: "Claude",
+      verifiedHost: "claude.ai",
+      firstParty: false,
+    });
     expect(await getConsentClient(db, "nope")).toBeNull();
     await db.update(oauthClient).set({ disabled: true }).where(eq(oauthClient.clientId, CLAUDE));
     expect(await getConsentClient(db, CLAUDE)).toBeNull();
@@ -86,6 +98,7 @@ describe("connected assistants", () => {
         clientId: CLAUDE,
         name: "Claude",
         verifiedHost: "claude.ai",
+        firstParty: false,
         scopes: ["bookings:read", "bookings:write", "offline_access"],
         connectedAt: NOW,
       },

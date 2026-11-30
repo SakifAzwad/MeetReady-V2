@@ -1,0 +1,16 @@
+meta {
+  name: Booking
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/api/v1/bookings/{{bookingId}}
+  body: none
+  auth: inherit
+}
+
+docs {
+  One booking in full: notes, answers, the AI brief, and `actions` (what the host can do now).
+  `bookingId` is set by "Bookings this week".
+}

@@ -8,7 +8,7 @@ import { getSession } from "@/server/auth/session";
 import { getConsentClient } from "@/server/mcp/clients";
 import { ConsentButtons } from "./consent-buttons";
 
-export const metadata: Metadata = { title: "Connect an assistant", robots: { index: false } };
+export const metadata: Metadata = { title: "Connect an app", robots: { index: false } };
 
 /*
  * Day 21: an AI assistant (Claude, ChatGPT) asks to use the host's MeetReady.
@@ -21,6 +21,10 @@ export const metadata: Metadata = { title: "Connect an assistant", robots: { ind
  * What the host must be able to judge: who is asking (a CIMD client's domain
  * is verified, its name is not), what it may do (scopes in plain words), and
  * which MeetReady account it gets.
+ *
+ * Day 33: MeetReady's own mobile app comes through here too (once, at its
+ * first sign-in). Same page, so the host can disconnect it like any other;
+ * the words say it's ours, and that nothing it reads leaves MeetReady.
  */
 export default function ConsentPage({ searchParams }: PageProps<"/oauth/consent">) {
   return (
@@ -52,7 +56,8 @@ async function ConsentRequest({ searchParams }: Pick<PageProps<"/oauth/consent">
         <h1 className="text-2xl font-semibold">This request isn&apos;t valid any more</h1>
         <p className="text-muted-foreground">
           It may have expired (requests last 10 minutes) or been opened in another browser. Start again from
-          your assistant: for example, reconnect MeetReady in Claude&apos;s connector settings.
+          the app or assistant that sent you here: sign in again in the MeetReady app, or reconnect MeetReady
+          in Claude&apos;s connector settings.
         </p>
       </div>
     );
@@ -65,7 +70,9 @@ async function ConsentRequest({ searchParams }: Pick<PageProps<"/oauth/consent">
       <div>
         <h1 className="text-2xl font-semibold">{client.name} wants to use your MeetReady account</h1>
         <p className="text-muted-foreground mt-2 text-sm">
-          {client.verifiedHost ? (
+          {client.firstParty ? (
+            <>MeetReady&apos;s own app, for your phone.</>
+          ) : client.verifiedHost ? (
             <>
               Requested by <strong className="text-foreground">{client.verifiedHost}</strong>.
             </>
@@ -88,8 +95,10 @@ async function ConsentRequest({ searchParams }: Pick<PageProps<"/oauth/consent">
           ))}
         </ul>
         <p className="text-muted-foreground mt-3 text-xs leading-relaxed">
-          What it reads goes to that assistant&apos;s provider, under their terms. You can disconnect it at
-          any time on your dashboard.
+          {client.firstParty
+            ? "It talks to MeetReady only: what it shows stays between your phone and MeetReady."
+            : "What it reads goes to that assistant\u2019s provider, under their terms."}{" "}
+          You can disconnect it at any time on your dashboard.
         </p>
       </div>
 

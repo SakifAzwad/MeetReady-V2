@@ -425,7 +425,7 @@ a Client ID Metadata Document, so there's no client to create by hand. Without t
         cancelled your meeting", reason "a clash") and "Cancelled through Claude: …" to you. The Google event is
         removed. **Bookings → Cancelled** shows "Cancelled by you through Claude: …".
      3. Ask Claude to cancel it again: it says it's already cancelled, and no new email arrives.
-6. **Dashboard → AI assistants:** Claude is listed, "Can read, book and change bookings". **Disconnect** → confirm. Ask Claude
+6. **Dashboard → Connected apps** (called "AI assistants" until Day 33): Claude is listed, "Can read, book and change bookings". **Disconnect** → confirm. Ask Claude
    something again: it fails or asks you to reconnect. Reconnect it (step 4.1 → Connect).
 7. **Neon → SQL Editor (`production`):**
    ```sql
@@ -835,6 +835,37 @@ round-robin `Demo`. The box only shows where `GROQ_API_KEY` is set (production).
    Two `booking_assistant` rows with `host_id` null. Upstash's **Data Browser** has a
    `meetready:production:ai_assistant_team:…` key (hashed), not a new `ai_assistant_host` one.
 5. **Evals, on your laptop:** `npm run eval`. Expect 16 passed (6 brief, 10 booking assistant: 2 new for teams).
+
+## 26. The REST API for the mobile app, added on Day 33
+
+Nothing to set in Vercel. One migration (0017), which registers the mobile app as an OAuth client and the API as a
+resource. About 10 minutes; step 5 needs [Bruno](https://www.usebruno.com) (optional). Guide: `docs/api.md`.
+
+1. **Deploy** (push Day 33). The build log runs migration 0017 and ends with `[migrate] up to date`.
+2. **The client and its link:** Neon → SQL Editor (`production`):
+   ```sql
+   select client_id, name, redirect_uris, token_endpoint_auth_method, require_pkce
+   from oauth_client where client_id = 'meetready-mobile';
+   select client_id, resource_id from oauth_client_resource where client_id = 'meetready-mobile';
+   ```
+   One client (`none`, `true`, redirect `io.github.sakifazwad.meetready:/oauth/callback`) and one link, to
+   `urn:meetready:api` only.
+3. **The contract:** open `https://meetreadyv2.vercel.app/api/v1/openapi.json`. JSON, with
+   `servers: [{ url: "https://meetreadyv2.vercel.app/api/v1" }]`.
+4. **Signed out:** in a terminal (PowerShell: `curl.exe`):
+   ```
+   curl -i https://meetreadyv2.vercel.app/api/v1/me
+   ```
+   `401`, `content-type: application/problem+json`, `www-authenticate: Bearer realm="MeetReady"`, and
+   `"code":"missing_token"`.
+5. **Signed in, with Bruno:** Open Collection → the repo's `bruno/` folder → environment **Production** → send **Me**.
+   Bruno's window: sign in with Google → the consent page says **"MeetReady's own app, for your phone."** → **Allow**.
+   `200` with your profile. Send **Bookings this week** (your bookings, UTC times) and **Booking**.
+6. **Connected apps:** the dashboard lists **MeetReady app (on your phone)**. **Disconnect** it, then send **Me**
+   again in Bruno: `401` with "This app was disconnected". Clear the OAuth2 credentials in the collection's
+   **Auth** tab before signing in again (the saved refresh token is revoked).
+7. **Claude is unaffected:** ask Claude something that uses MeetReady ("what's on my calendar this week?"). It still
+   works: its MCP tokens are a different resource.
 
 ## Afterwards: how a change ships
 

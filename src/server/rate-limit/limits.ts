@@ -85,6 +85,12 @@ export const LIMITS = {
   webhook_send_host: { tokens: 20, windowMs: 10 * MINUTE },
   /** Self-registered MCP clients per IP, only when MCP_ALLOW_DCR is on (each one is a database row). */
   mcp_register_ip: { tokens: 10, windowMs: 60 * MINUTE },
+  /**
+   * Day 33: REST API requests per host, from all their apps together. The app loads a week and opens a few
+   * meetings at a time, and refreshes when it comes to the front: a person stays far below this; a bug that
+   * retries in a loop doesn't.
+   */
+  api_host: { tokens: 300, windowMs: 10 * MINUTE },
 } as const satisfies Record<string, Policy>;
 
 export type LimitName = keyof typeof LIMITS;

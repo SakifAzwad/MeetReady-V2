@@ -75,17 +75,20 @@ flowchart LR
   site["A host's own website<br/>(embed.js)"] -->|"iframe of /embed"| pages
   host["Host's browser"] --> pages
   claude["Claude or another<br/>MCP client"] -->|"MCP + OAuth 2.1"| mcp
+  phone["MeetReady app<br/>(Flutter, in progress)"] -->|"REST + OAuth 2.1"| rest
 
   subgraph app["Next.js on Vercel"]
     direction TB
     pages["Pages and<br/>server actions"]
     mcp["MCP server<br/>/api/mcp"]
+    rest["REST API<br/>/api/v1"]
     oauth["Better Auth<br/>login + OAuth server"]
     slots["Slot function<br/>(pure)"]
 
     pages --> slots
     mcp --> slots
     mcp -.->|checks token| oauth
+    rest -.->|checks token| oauth
   end
 
   subgraph data["Data"]
@@ -275,6 +278,10 @@ Each day of the build has its own write-up with the decisions, the reasons and t
 - [Day 32: The booking assistant on team pages](docs/day-32.md): the AI box now searches a team's own free times
   (everyone's, or anyone's for round-robin) through the same code as the page, knows only the team's name, can't
   promise a particular host, and has its own budget per team.
+- [Day 33: A REST API for the mobile app](docs/day-33.md): Flutter, part 1. A versioned `/api/v1` on the same
+  OAuth server as a second resource (an MCP token is refused, and the other way round), the app as a public PKCE
+  client registered by a migration, RFC 9457 errors, Disconnect that works on unrevocable JWTs, and an OpenAPI
+  document generated from the Zod schemas. For client authors: [docs/api.md](docs/api.md).
 - [Deploying](docs/deploy.md): the runbook for Vercel + Neon (branch per preview), Google, Resend and GitHub.
 - [Backlog](docs/backlog.md): everything not built yet, with the reason and when it fits.
 - [Handoff](docs/handoff.md): one-page summary of the state, conventions and gotchas, for picking the work up fresh.

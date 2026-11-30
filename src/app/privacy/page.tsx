@@ -56,6 +56,14 @@ export default function PrivacyPage() {
             assistant you allowed, what it may do, and its sign-in tokens (the long-lived ones only in a
             scrambled, hashed form). Disconnect it on your dashboard at any time: it stops working at once.
           </li>
+          <li id="mobile-app">
+            <strong>If you use the MeetReady app on your phone:</strong> after you sign in and approve it, it
+            shows your meeting types and bookings, including guests&apos; names, email addresses, notes and
+            answers, and lets you cancel a meeting or mark a no-show. It talks to MeetReady only. MeetReady
+            stores that you allowed it and its sign-in tokens, like an assistant&apos;s; the app keeps its own
+            copy in your phone&apos;s secure storage. Disconnect it on your dashboard at any time: it stops
+            working at once.
+          </li>
           <li id="webhooks">
             <strong>If you add a webhook:</strong> when a booking is made, moved or cancelled, MeetReady sends
             its details to the address you chose: the time, the meeting type, and the guest&apos;s name, email

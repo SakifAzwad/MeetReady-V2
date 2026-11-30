@@ -1,7 +1,7 @@
-# Handoff: starting a new chat (after Day 32)
+# Handoff: starting a new chat (after Day 33)
 
-Read this first in a new chat. It replaces the long Days 1–32 conversations. Details live in `docs/day-01.md` …
-`docs/day-32.md`; the plan lives in `docs/backlog.md`.
+Read this first in a new chat. It replaces the long Days 1–33 conversations. Details live in `docs/day-01.md` …
+`docs/day-33.md`; the plan lives in `docs/backlog.md`.
 
 ## Where things stand
 
@@ -271,9 +271,26 @@ Read this first in a new chat. It replaces the long Days 1–32 conversations. D
     `{ hostId }` or `{ teamId }` → `ai_assistant_team` (200/day per team). `ai_calls.host_id` null for team
     requests. `AssistantBox` takes `owner` (`ownerOf(event)`) and `team`; the team event page passes
     `assistant={assistantEnabled}`. 16 evals (2 for teams).
-- **Numbers:** 900 unit tests (+ 14 race tests on real Postgres) + 58 E2E tests + 6 smoke tests + 16 evals (14/14
-  on Groq on 18 Nov; the 2 team evals from Day 32 not run yet); typecheck, lint, format, `drizzle-kit check` and
-  build all green. 17 migrations (0000–0016).
+  - REST API for the mobile app (Day 33): `src/server/api/` + `src/app/api/v1/`. Guide `docs/api.md`, contract
+    `/api/v1/openapi.json`, Bruno collection `bruno/`. A second OAuth resource on the Day 21 server:
+    `API_RESOURCE = "urn:meetready:api"` (`src/lib/api.ts`; a URN so the link is env-free; the issuer separates
+    deployments), in `mcp({ resources })`. Migration 0017 registers the public client `meetready-mobile` (PKCE,
+    no secret, redirect `io.github.sakifazwad.meetready:/oauth/callback`, `application_type` native), linked to
+    the API resource ONLY (CIMD assistants get MCP only; `invalid_target` otherwise). `verify.ts` = Better Auth's
+    `verifyAccessTokenRequest` + in-process JWKS (`getLocalJwksSource`), issuer = auth baseURL, aud = the URN,
+    requires `sub` + `azp` (not `requireMcpAuth`: JSON-RPC errors, https-only resource). `endpoint.ts` `handle`:
+    token → `hasConsent` (Disconnect immediate) → scope (`bookings:read` / `bookings:write`) → `api_host` 300/10 min
+    → Zod → handler; RFC 9457 problems with a stable `code`, RFC 6750 `WWW-Authenticate`, `no-store`, no CORS.
+    `handlers.ts` are plain functions over `ApiDeps` (like MCP tools), reusing `manage-booking.ts`
+    (`listHostBookingsInRange` new: overlap, all statuses, 500 + `truncated`). Cancel = by hand (no `byAssistant`),
+    repeat = 200 without a second job; no-show = PUT/DELETE. Bookings carry `actions` (cancel / markNoShow) from
+    the same rules as the WHEREs. Times are UTC ISO; `/me` has `timeZone`. `openapi.ts` builds OpenAPI 3.1 from two
+    Zod registries (`responseSchemas` as output, `requestSchemas` as input), strips `$id`/`$schema`/regex next to
+    `format`, and drops `additionalProperties: false` from responses. Dashboard card is "Connected apps" (app shown
+    "(on your phone)"; `clientIdentity().firstParty`); consent page says "MeetReady's own app, for your phone".
+- **Numbers:** 931 unit tests (+ 14 race tests on real Postgres) + 59 E2E tests + 6 smoke tests + 16 evals (16/16 on
+  Groq, Sakif, after Day 32); typecheck, lint, format, `drizzle-kit check` and build all green. 18 migrations
+  (0000–0017).
 - **Live:** <https://meetreadyv2.vercel.app> (Vercel project `meetreadyv2`), demo booking page
   `/sakifazwad18/intro`. Neon project `meetready`, AWS US East 1, Postgres 18; a branch per preview. Set up with
   `docs/deploy.md`.
@@ -282,11 +299,12 @@ Read this first in a new chat. It replaces the long Days 1–32 conversations. D
 
 ## Next (from `docs/backlog.md`)
 
-1. **Sakif:** push Day 32 (no migration), then runbook step 25 and `npm run eval` (expect 16/16).
-2. **Next: the Flutter host app (Days A–C, then D).** The full plan and Sakif's decisions are in
-   `docs/backlog.md` → "Next, in order". Start with Day A (REST API v1 on the existing OAuth server): propose the
-   plan with open questions first, as usual. Flutter can't be run in Claude's workspace (no SDK downloads): Sakif
-   runs it on Windows.
+1. **Sakif:** push Day 33 (migration 0017), then runbook step 26. Set up Flutter on Windows (`docs/day-33.md`
+   section 2) and send `flutter doctor -v` + `flutter --version`.
+2. **Next: Day 34, the Flutter app's skeleton, sign-in and agenda** (then Day 35 details/actions/CI, Day 36 push,
+   optional). Days are numbered as usual, not A/B/C (Sakif's call). Plan and decisions: `docs/backlog.md` → "Next,
+   in order". Propose the plan with open questions first. Flutter can't run in Claude's workspace (no SDK or
+   pub.dev downloads): Sakif runs it on Windows (Pixel 6 Pro); pin versions from his `flutter --version`.
 3. Email: Resend's test sender only reaches Sakif's own address until he buys a domain (planned).
 
 ## How Sakif works
@@ -495,6 +513,17 @@ Read this first in a new chat. It replaces the long Days 1–32 conversations. D
 - **One answer, one code path (Day 32 story 1):** the assistant's search and the page's grid call the same functions
   (`findSlots` ↔ `/api/slots`). A copy drifts with every change. Tell a model what it can't do, check it in an eval,
   and make a wrong reply harmless by structure (story 2). `limits.test.ts` pins `LIMITS`: add new ones there too.
+- **REST API (Day 33):** a client must send `resource=urn:meetready:api` on the authorize, token AND refresh
+  requests; without it Better Auth still issues a token (for no API) and every call is 401 (`oauth.test.ts` pins
+  it). Refresh tokens rotate with reuse 0: the app must run ONE refresh at a time. A new endpoint needs its route
+  file, an entry in `openapi.ts` (`openapi.test.ts` fails otherwise), and a response parsed with its schema in
+  `endpoint.test.ts`. Responses may gain fields, never lose them; breaking = `/api/v2`.
+- **E2E, a day picked on another page (Day 33 story 1):** open it with `openDay(page, label)`, which moves to the
+  day's month first. A fresh page opens on the month of its first free time, not the other page's.
+- **E2E, the app's custom scheme (Day 33 story 2):** a tab sent to `io.github.sakifazwad.meetready:` sits behind
+  Chrome's "open this app?" prompt and stops taking clicks. Do the consent in its own tab (`context().newPage()`),
+  read the code from the consent POST's JSON, and close the tab. A deterministic failure isn't a race: find what
+  differs before writing a retry.
 - **`EventInfo.team` routes the widget's requests** (`ownerOf` → `/api/slots?team=…`) as well as naming the host:
   never drop it to change wording. A one-host team meeting (round-robin) keeps `team` and is named by its host
   (`bookingEventInfo`, `shortName`). "Has co-hosts" is `coHosts.length > 0`, not `team !== null` (Day 31 story 6).

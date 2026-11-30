@@ -345,6 +345,10 @@ const AI_FEATURES = [
 
 const COMING = [
   {
+    title: "MeetReady on your phone",
+    body: "An Android app for hosts: today's and this week's meetings on your clock, each guest's answers and brief, cancel or mark a no-show.",
+  },
+  {
     title: "Hold a time while the guest types",
     body: "A few minutes' hold on the picked time, so nobody takes it halfway through the form.",
   },
@@ -368,8 +372,8 @@ const ENGINEERING = [
     body: "Models write searches and text; code does the date maths, checks every answer and decides what's shown. Guests' words are sent only where a feature needs them, to a provider that doesn't train on them.",
   },
   {
-    title: "Its own OAuth server for AI assistants",
-    body: "The MCP server signs assistants in with OAuth 2.1: PKCE, tokens bound to MeetReady, refresh tokens that rotate, and a consent page that lists what each one may do.",
+    title: "Its own OAuth server for AI assistants and apps",
+    body: "Assistants and the mobile app sign in with OAuth 2.1: PKCE, refresh tokens that rotate, and a consent page that lists what each one may do. Each token is bound to one API, so the app's can't be used on the MCP server, or the other way round.",
   },
   {
     title: "Private links that can’t be guessed",

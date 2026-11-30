@@ -362,13 +362,13 @@ test("a host connects an assistant: consent page, tokens, the four tools, refres
 
   // ── Disconnect on the dashboard: the assistant stops at once ────────────────
   await hostPage.goto("/dashboard");
-  const connected = hostPage.getByRole("list", { name: "Connected assistants" });
+  const connected = hostPage.getByRole("list", { name: "Connected apps" });
   await expect(connected.getByRole("listitem")).toHaveCount(1);
   await expect(connected).toContainText("E2E Assistant");
   await expect(connected).toContainText("Can read, book and change bookings");
   await connected.getByRole("button", { name: "Disconnect" }).click();
   await connected.getByRole("button", { name: "Disconnect" }).click(); // confirm
-  await expect(hostPage.getByText("No assistant connected yet.")).toBeVisible();
+  await expect(hostPage.getByText("No app connected yet.")).toBeVisible();
 
   // Its access token is still unexpired, but the consent is gone: refused.
   const after = await fetch(RESOURCE, {

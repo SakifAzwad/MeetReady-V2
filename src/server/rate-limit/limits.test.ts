@@ -43,6 +43,7 @@ describe("the agreed limits", () => {
       mcp_change_host: { tokens: 20, windowMs: 24 * 60 * MIN },
       webhook_send_host: { tokens: 20, windowMs: 10 * MIN },
       mcp_register_ip: { tokens: 10, windowMs: 60 * MIN },
+      api_host: { tokens: 300, windowMs: 10 * MIN },
     });
   });
 });

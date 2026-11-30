@@ -1,28 +1,31 @@
 # Backlog: what's not built yet, and why
 
 One list for everything deferred or decided against, so nothing from the reviews gets lost. Each item says
-**why it's waiting** and **when** it fits. Updated as days are delivered (last: Day 32).
+**why it's waiting** and **when** it fits. Updated as days are delivered (last: Day 33).
 
 ## Next, in order
 
-1. **Push Day 32** (the assistant on team pages; no migration), then runbook step 25 and `npm run eval`.
+1. **Push Day 33** (the REST API; migration 0017), then runbook step 26.
 2. **The Flutter host app (decided 30 Nov 2026; Sakif is applying for a job that asks for Flutter).** A companion
    app for HOSTS (not guests) in `mobile/` in this repo, Android only for now (he develops on Windows), Dart kept
-   iOS-ready. Days A–C first, D later:
-   - **Day A, backend:** a versioned REST API (`/api/v1/me`, event types, bookings list and detail, cancel with a
-     reason, no-show) with an OpenAPI spec, authorized by the EXISTING OAuth server (Day 21: PKCE, refresh tokens,
-     consent page, `bookings:read`/`bookings:write`); the app registered as a public OAuth client with a redirect
-     to the app. Same rules as the web (session-free, scoped to the token's user, Zod, IDOR tests). This also
-     covers the backlog's "public API" (keys can come later).
-   - **Day B, Flutter:** skeleton (Riverpod, go_router, dio, freezed + json_serializable), sign-in with
-     `flutter_appauth` (system browser, PKCE), tokens in `flutter_secure_storage` with refresh, today/week agenda on
-     the host's clock.
-   - **Day C, Flutter:** meeting details (guest, answers, AI brief, Meet link), cancel and no-show, error and
-     offline states, unit and widget tests, a GitHub Actions job (paths filter on `mobile/`) running
-     `flutter analyze` + `flutter test` and building the APK as an artifact.
-   - **Day D (optional):** push notifications for new bookings (Firebase Cloud Messaging, sent from the jobs).
+   iOS-ready. Numbered like every other day (Sakif's call):
+   - **Day 33, backend (done):** `/api/v1` with an OpenAPI document, on the existing OAuth server as a second
+     resource (`urn:meetready:api`), the app registered as the public client `meetready-mobile` (migration 0017),
+     a Bruno collection. Guide: `docs/api.md`.
+   - **Before Day 34, Sakif:** set up Flutter on Windows (day-33.md section 2) and send `flutter doctor -v` and
+     `flutter --version`.
+   - **Day 34, Flutter:** skeleton (Riverpod, go_router, dio, freezed + json_serializable, models written by hand,
+     Sakif's pick), sign-in with `flutter_appauth` (system browser, PKCE, `resource=urn:meetready:api` on the
+     authorize, token and refresh requests), tokens in `flutter_secure_storage` with ONE refresh at a time (refresh
+     tokens rotate and work once), today/week agenda on the host's clock. Local dev:
+     `adb reverse tcp:3000 tcp:3000`.
+   - **Day 35, Flutter:** meeting details (guest, answers, AI brief labelled as AI, Meet link), cancel and no-show
+     driven by the booking's `actions`, error and offline states (switch on the problem `code`), unit and widget
+     tests, a GitHub Actions job (paths filter on `mobile/`) running `flutter analyze` + `flutter test` and building
+     the APK as an artifact.
+   - **Day 36 (optional):** push notifications for new bookings (Firebase Cloud Messaging, sent from the jobs).
    - **Constraint:** Claude's cloud workspace can't download Flutter or pub.dev packages, so Flutter code is run first
-     on Sakif's laptop (Windows, Android Studio, emulator or his phone); CI runs it after that. Each day doc
+     on Sakif's laptop (Windows, Android Studio, emulator or his Pixel 6 Pro); CI runs it after that. Each day doc
      explains the Flutter side (widgets, state, async, navigation) as carefully as the backend.
 3. **Then pick from the list below.** The domain day waits until a domain is bought.
 
@@ -46,7 +49,8 @@ as a popup (Day 27), which completes Phase 2; teams with an owner and members, a
 and team meetings on every host's Bookings page, week view, Insights, assistant and webhooks (Day 30, part 3);
 round-robin team event types: any host's free times, one host per booking, fewest recent bookings first, fair
 under concurrency (Day 31); the booking assistant on team pages, searching the team's own free times, with its own
-budget per team (Day 32).
+budget per team (Day 32); a versioned REST API for the mobile app on the same OAuth server, its tokens bound to their
+own resource, with an OpenAPI document generated from the Zod schemas (Day 33).
 
 ## Ideas from reviews, deferred
 
@@ -106,6 +110,11 @@ budget per team (Day 32).
 | **A custom domain** (emails to every guest)                                         | Day 12 | About $10/year; Resend's test sender only reaches the owner's address until a domain is verified. No code change: env vars and DNS.                                                                                                                                                                                                                                                                  | Whenever Sakif buys one                            |
 | **Performance tracing** in Sentry                                                   | Day 13 | Errors only for now: tracing spends the free quota, and with little traffic there's nothing to measure. One option (`tracesSampleRate`) when there is.                                                                                                                                                                                                                                               | When real traffic arrives                          |
 | **Preferred hours** (was: "focus / open for meetings" tags)                         | Day 8  | Reshaped: focus time that guests mustn't book is simply not-available hours. The real feature is "bookable, but shown first": it needs a schema change and editor work.                                                                                                                                                                                                                              | With AI smart slot ranking                         |
+| **https App Links for the app's sign-in** (instead of the private scheme)           | Day 33 | Android then checks that the site vouches for the app (`/.well-known/assetlinks.json`), so no other app can take the redirect. Needs a domain we own; PKCE already makes a stolen code useless.                                                                                                                                                                                                      | The domain day                                     |
+| **Protected-resource metadata for the API** (RFC 9728 discovery)                    | Day 33 | The app is configured with its sign-in settings, so nothing needs to discover them. A third-party client would; the challenge would then point at it.                                                                                                                                                                                                                                                | With API keys / third-party clients                |
+| **Team event types in `/api/v1/event-types`**                                       | Day 33 | Personal ones only, like MCP's `list_event_types`. Team meetings already show in bookings.                                                                                                                                                                                                                                                                                                           | If the app needs them                              |
+| **API keys** (for a host's own scripts, not an app)                                 | Day 33 | OAuth covers apps acting for a signed-in host. Keys need hashing, a page to create and revoke them, a scope per key and their own limit.                                                                                                                                                                                                                                                             | When a host asks                                   |
+| **ETags and `304 Not Modified`** on the agenda                                      | Day 33 | Saves bytes when the app refreshes an unchanged week. A week is a few KB; not worth the cache logic yet.                                                                                                                                                                                                                                                                                             | If the app polls often                             |
 
 ## Decided against
 
@@ -160,7 +169,7 @@ budget per team (Day 32).
   - meeting polls;
   - routing forms;
   - paid bookings;
-  - a public API with keys;
+  - a public API with keys (started: the REST API with OAuth, Day 33; keys for other people's code wait);
   - recurring bookings;
   - English and Bangla.
 - **AI:**

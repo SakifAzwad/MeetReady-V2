@@ -1,0 +1,22 @@
+meta {
+  name: Cancel booking
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/api/v1/bookings/{{bookingId}}/cancel
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "reason": "Testing the API"
+  }
+}
+
+docs {
+  Really cancels the meeting and emails the guest. Use a test booking.
+  Sending it twice is safe: the second answers 200 with the booking as it is.
+}

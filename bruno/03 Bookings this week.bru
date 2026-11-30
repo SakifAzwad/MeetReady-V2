@@ -1,0 +1,31 @@
+meta {
+  name: Bookings this week
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/v1/bookings?from={{from}}&to={{to}}
+  body: none
+  auth: inherit
+}
+
+params:query {
+  from: {{from}}
+  to: {{to}}
+}
+
+script:pre-request {
+  // From midnight today (this computer's clock) for 7 days, as UTC instants: nothing to URL-encode.
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  const end = new Date(start.getTime() + 7 * 24 * 60 * 60 * 1000);
+  bru.setVar("from", start.toISOString());
+  bru.setVar("to", end.toISOString());
+}
+
+script:post-response {
+  // Keep the first booking's id for the requests below.
+  const first = res.body?.bookings?.[0];
+  if (first) bru.setEnvVar("bookingId", first.id);
+}

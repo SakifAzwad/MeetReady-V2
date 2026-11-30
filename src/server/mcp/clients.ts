@@ -1,6 +1,7 @@
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { oauthAccessToken, oauthClient, oauthConsent, oauthRefreshToken } from "@/db/schema";
 import type { Database } from "@/db/types";
+import { MOBILE_CLIENT } from "@/lib/api";
 
 /*
  * Connected assistants (Day 21): which AI clients a host has allowed, and
@@ -17,6 +18,8 @@ export type ClientIdentity = {
    * name: null here, and the consent page says it's unverified.
    */
   verifiedHost: string | null;
+  /** Day 33: MeetReady's own mobile app (registered by migration 0017), not a third party. */
+  firstParty: boolean;
 };
 
 export function clientIdentity(client: { clientId: string; name: string | null }): ClientIdentity {
@@ -27,7 +30,11 @@ export function clientIdentity(client: { clientId: string; name: string | null }
   } catch {
     // Not a URL: a registered client id.
   }
-  return { name: client.name?.trim() || verifiedHost || "An unnamed app", verifiedHost };
+  return {
+    name: client.name?.trim() || verifiedHost || "An unnamed app",
+    verifiedHost,
+    firstParty: client.clientId === MOBILE_CLIENT.id,
+  };
 }
 
 /** The client asking for consent: public facts only (no secrets, no redirect URLs). */

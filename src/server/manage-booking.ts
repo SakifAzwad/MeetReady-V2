@@ -495,6 +495,25 @@ export async function listHostBookings(
 }
 
 /**
+ * Day 33 (the REST API's agenda): every booking of this host that overlaps [from, to), cancelled ones
+ * included (the app shows them struck through), in start order. Overlap, like the week view: a meeting
+ * from 23:30 to 00:30 belongs to both days. One row more than `limit` is read to tell the caller the list
+ * was cut.
+ */
+export async function listHostBookingsInRange(
+  db: Database,
+  hostId: string,
+  range: { from: Date; to: Date },
+  limit: number,
+): Promise<{ rows: HostBookingRow[]; truncated: boolean }> {
+  const rows = await hostBookingQuery(db)
+    .where(and(hostedBy(hostId), lt(bookings.startsAt, range.to), gt(bookings.endsAt, range.from)))
+    .orderBy(asc(bookings.startsAt), asc(bookings.id))
+    .limit(limit + 1);
+  return { rows: await withHosts(db, rows.slice(0, limit)), truncated: rows.length > limit };
+}
+
+/**
  * Day 30: the hosts of the team meetings in a list, in ONE query for the whole
  * page (not one per row). Organizer first, then by name.
  */

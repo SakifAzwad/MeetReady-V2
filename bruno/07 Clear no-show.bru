@@ -1,0 +1,11 @@
+meta {
+  name: Clear no-show
+  type: http
+  seq: 7
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/bookings/{{bookingId}}/no-show
+  body: none
+  auth: inherit
+}

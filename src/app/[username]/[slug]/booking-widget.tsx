@@ -13,6 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { TimezoneCombobox } from "@/components/timezone-combobox";
 import {
+  addMonths,
   compareMonths,
   formatDateKey,
   formatMonth,
@@ -189,6 +190,9 @@ const calendarKey = (event: EventInfo, from: Date, to: Date, mover?: Mover) => [
 
 const TAKEN = "Someone just booked that time. Pick another one.";
 
+/** How many months the page moves ahead by itself when the current one has no free times left. */
+const AUTO_AHEAD = 1;
+
 async function fetchCalendar(event: EventInfo, from: Date, to: Date, mover?: Mover): Promise<CalendarData> {
   const owner = ownerOf(event);
   const params = new URLSearchParams({
@@ -231,7 +235,13 @@ function Scheduler({
   const thisMonth: YearMonth = { year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) };
 
   const [month, setMonth] = useState<YearMonth | null>(null);
-  const visible = month ?? thisMonth;
+  /**
+   * Months the page moved ahead by itself, before the guest chose one (Day 33 follow-up): on the last
+   * evening of a month the rest of it has no free times, and the page opened on an empty month with
+   * "Try the next month". Now it opens the next month instead (at most AUTO_AHEAD months).
+   */
+  const [ahead, setAhead] = useState(0);
+  const visible = month ?? addMonths(thisMonth, ahead);
   const [selectedDate, setSelectedDate] = useState<DateKey | null>(null);
   const [selectedSlot, setSelectedSlot] = useState<Slot | null>(null);
   const [step, setStep] = useState<"pick" | "details">("pick");
@@ -260,6 +270,12 @@ function Scheduler({
     // TanStack retries 3 times by default; on a 429 that only spends more of the limit.
     retry: (failures, error) => !(error instanceof RateLimitedError) && failures < 3,
   });
+
+  // Adjusted during render, not in an effect (React's "adjusting state when a prop changes"): the empty
+  // month is never painted. Stops once the guest picks a month (`month`), and after AUTO_AHEAD months.
+  if (month === null && ahead < AUTO_AHEAD && calendar.isSuccess && calendar.data.slots.length === 0) {
+    setAhead(ahead + 1);
+  }
 
   const byDate = useMemo(
     () => groupSlotsByDate(calendar.data?.slots ?? [], timeZone),

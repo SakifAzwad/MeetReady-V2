@@ -20,7 +20,8 @@
 - **Also:** the dashboard's "AI assistants" card is now **Connected apps** (the app shows as "MeetReady app (on
   your phone)", with Disconnect); the consent page says when it's MeetReady's own app; the privacy page has a
   paragraph for the app; the landing page lists the app under "Coming next". A fix to the round-robin E2E test,
-  which failed on the last day of a month (story 1).
+  which failed on the last day of a month (story 1). Follow-up: the booking page now opens on next month when this
+  month has no free times left (story 6).
 - **Tests:** 6 OAuth tests that run the app's whole sign-in in-process on the real Better Auth (`oauth.test.ts`),
   16 endpoint tests on a real database (`endpoint.test.ts`), 4 for the OpenAPI document, 1 for the first-party
   flag, and the two new input schemas in the never-throws property test. 1 new E2E (3 runs in a row). Full suite:
@@ -150,7 +151,8 @@ test clicked a December day by name.
 
 **What I did:** reproduced it on the same date first (same error, same line), then wrote `openDay(page, label)`:
 it reads the month from the day's name, moves the calendar forward until it shows that month, then clicks. Three
-runs in a row pass on the failing date. No other test passes a day from one page to another.
+runs in a row pass on the failing date. I searched for other tests that pass a day from one page to another and
+found none; that search was too narrow (story 6 found two).
 
 **Lesson:** a value carried from one page to another carries hidden context (here, which month is on screen). And a
 date-dependent failure is proven on the date it fails, not explained away; tomorrow it would have been green with
@@ -210,6 +212,34 @@ another host's", and dropping the consent check fails the Disconnect test. Each 
 
 **Lesson:** make each security test fail once against broken code (the Day 20 rule), especially when everything is
 green on the first run.
+
+### 6. Follow-up: CI went red again the same evening, at 6:47 PM
+
+**Problem:** after Day 33 was pushed, three E2E tests failed in CI, including `booking.spec`, which Day 33 didn't
+touch. All three waited for the "Times on …" list that `openRoomyDay` expects on every page. I reproduced it here at
+the same time: on 30 November after 5 PM the host has no times left this month, and the booking page opened on an
+empty November saying "No free times in November 2026. Try the next month." No day was picked, so there was no
+list. That isn't only a test problem: on the last evening of every month, every guest on every booking page saw an
+empty month and had to press Next.
+
+**What I did:**
+
+- **The page:** while the guest hasn't chosen a month, an empty current month moves the calendar on by one month
+  (`AUTO_AHEAD = 1` in `booking-widget.tsx`). The state is adjusted during render, not in an effect, so the empty
+  month is never painted. Going back is still possible, and then the message shows.
+- **A test that doesn't depend on the clock:** the host's date overrides block the rest of the current month, which is
+  the end-of-month evening on any day. It failed on the old build ("November 2026", not "December 2026") and passes
+  on the new one.
+- **Two more copies of story 1:** the full suite, run that evening, found `team-booking.spec` clicking "Tuesday, 1
+  December" on Grace's page. She works London hours, so she still had times in November and her page opened there.
+  `booking.spec` had the same line (it passed only because the page now moves ahead). Both use `openDay` now. My
+  search for story 1 had looked for one way of writing it; I searched again for the pattern itself.
+- Full E2E suite on the failing evening, after the page fix: 59 of 60 passed; the one failure was `team-booking.spec`,
+  fixed as above. Then the two fixed specs passed twice in a row.
+
+**Lesson:** when a test helper's assumption fails ("the page always picks a day"), ask whether users hit the same gap.
+Here they did, every month. And a search for copies of a bug has to look for what the code does, not for how one copy
+was written.
 
 ## Next
 

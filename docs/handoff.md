@@ -288,7 +288,7 @@ Read this first in a new chat. It replaces the long Days 1–33 conversations. D
     Zod registries (`responseSchemas` as output, `requestSchemas` as input), strips `$id`/`$schema`/regex next to
     `format`, and drops `additionalProperties: false` from responses. Dashboard card is "Connected apps" (app shown
     "(on your phone)"; `clientIdentity().firstParty`); consent page says "MeetReady's own app, for your phone".
-- **Numbers:** 931 unit tests (+ 14 race tests on real Postgres) + 59 E2E tests + 6 smoke tests + 16 evals (16/16 on
+- **Numbers:** 931 unit tests (+ 14 race tests on real Postgres) + 60 E2E tests + 6 smoke tests + 16 evals (16/16 on
   Groq, Sakif, after Day 32); typecheck, lint, format, `drizzle-kit check` and build all green. 18 migrations
   (0000–0017).
 - **Live:** <https://meetreadyv2.vercel.app> (Vercel project `meetreadyv2`), demo booking page
@@ -299,8 +299,9 @@ Read this first in a new chat. It replaces the long Days 1–33 conversations. D
 
 ## Next (from `docs/backlog.md`)
 
-1. **Sakif:** push Day 33 (migration 0017), then runbook step 26. Set up Flutter on Windows (`docs/day-33.md`
-   section 2) and send `flutter doctor -v` + `flutter --version`.
+1. **Sakif:** push the Day 33 follow-up (the booking page skips an empty month; story 6) and check CI is green, then
+   runbook step 26 if not done. Set up Flutter on Windows (`docs/day-33.md` section 2) and send the output of
+   `flutter doctor -v` and `flutter --version`.
 2. **Next: Day 34, the Flutter app's skeleton, sign-in and agenda** (then Day 35 details/actions/CI, Day 36 push,
    optional). Days are numbered as usual, not A/B/C (Sakif's call). Plan and decisions: `docs/backlog.md` → "Next,
    in order". Propose the plan with open questions first. Flutter can't run in Claude's workspace (no SDK or
@@ -519,7 +520,12 @@ Read this first in a new chat. It replaces the long Days 1–33 conversations. D
   file, an entry in `openapi.ts` (`openapi.test.ts` fails otherwise), and a response parsed with its schema in
   `endpoint.test.ts`. Responses may gain fields, never lose them; breaking = `/api/v2`.
 - **E2E, a day picked on another page (Day 33 story 1):** open it with `openDay(page, label)`, which moves to the
-  day's month first. A fresh page opens on the month of its first free time, not the other page's.
+  day's month first. A fresh page opens on the month of its first free time, not the other page's (another host's
+  page, e.g. London hours, can still be on the earlier month). Never click a day by name without it.
+- **The booking page skips an empty month (Day 33 story 6):** until the guest picks a month, an empty current
+  month moves the calendar on by one (`AUTO_AHEAD` in `booking-widget.tsx`, set during render). Before, the last
+  evening of every month opened on "No free times in …" and every E2E test that books failed then. The
+  regression test blocks the rest of the month with date overrides, so it doesn't depend on the clock.
 - **E2E, the app's custom scheme (Day 33 story 2):** a tab sent to `io.github.sakifazwad.meetready:` sits behind
   Chrome's "open this app?" prompt and stops taking clicks. Do the consent in its own tab (`context().newPage()`),
   read the code from the consent POST's JSON, and close the tab. A deterministic failure isn't a race: find what

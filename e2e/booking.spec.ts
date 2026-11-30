@@ -4,6 +4,7 @@ import {
   fillDetails,
   guestEmail,
   openAnotherDay,
+  openDay,
   timeButtons,
   timeList,
 } from "./support/booking";
@@ -48,8 +49,7 @@ test("a guest books a time from the host's profile, and it's gone for the next g
   // A second guest no longer sees that time.
   const next = await newGuest();
   await next.goto(`/${host.username}/intro`);
-  await expect(timeList(next)).toBeVisible();
-  await next.getByRole("button", { name: new RegExp(`^${day}, `) }).click(); // the same day as the booking
+  await openDay(next, day); // the same day as the booking, in its own month (Day 33 story 1)
   await expect(timeButtons(next).first()).toBeVisible();
   expect(await timeButtons(next).allInnerTexts()).not.toContain(time);
 });
@@ -162,4 +162,46 @@ test("picking another day from the details form keeps what the guest typed", asy
   // Day 20 fix: these used to come back empty.
   await expect(guest.getByLabel("Name", { exact: true })).toHaveValue("Ada Lovelace");
   await expect(guest.getByLabel("Email", { exact: true })).toHaveValue(email);
+});
+
+test("a month with no free times left opens on the next month, with a day picked", async ({
+  host,
+  newGuest,
+  db,
+}) => {
+  // The last evening of a month, on any day: the rest of this month is blocked (Dhaka, the host's and the
+  // browser's clock). Before the fix the page opened on this month saying "Try the next month", and every
+  // test that books failed on 30 November after 5 PM (Day 33 follow-up story).
+  await db.query(
+    `insert into date_overrides (user_id, date)
+     select $1, d::date from generate_series(
+       (now() at time zone 'Asia/Dhaka')::date,
+       (date_trunc('month', now() at time zone 'Asia/Dhaka') + interval '1 month - 1 day')::date,
+       interval '1 day') d`,
+    [host.id],
+  );
+  // Next month on Dhaka's calendar (the test machine's own clock is UTC on CI: a different month 6 hours a month).
+  const [year, month] = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Dhaka",
+    year: "numeric",
+    month: "2-digit",
+  })
+    .format(new Date())
+    .split("-")
+    .map(Number);
+  const nextMonth = new Date(Date.UTC(year!, month!, 1)).toLocaleDateString("en-GB", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+
+  const guest = await newGuest();
+  await guest.goto(`/${host.username}/intro`);
+  await expect(guest.locator('h3[aria-live="polite"]')).toHaveText(nextMonth); // the calendar's month
+  await expect(timeList(guest)).toBeVisible();
+  await expect(guest.getByText(/^No free times in/)).toHaveCount(0);
+
+  // Going back is still possible (the guest's choice), and then the message is honest about it.
+  await guest.getByRole("button", { name: "Previous month" }).click();
+  await expect(guest.getByText(/^No free times in/)).toBeVisible();
 });

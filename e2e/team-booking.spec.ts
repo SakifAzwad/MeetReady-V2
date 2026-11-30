@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { createHost, expect, signInAs, test, waitForEmails, type Host } from "./fixtures";
-import { fillDetails, guestEmail, openRoomyDay, timeButtons, timeList } from "./support/booking";
+import { fillDetails, guestEmail, openDay, openRoomyDay, timeButtons } from "./support/booking";
 
 /*
  * Day 29: a collective team event type, end to end. Sakif works 9–5 in Dhaka
@@ -93,8 +93,8 @@ test("a guest books a collective team meeting: only shared times, and every host
   // Grace's OWN booking page no longer offers 3:00 PM (Dhaka) that day, though she isn't the organizer.
   const other = await newGuest();
   await other.goto(`/${grace.username}/intro`);
-  await expect(timeList(other)).toBeVisible();
-  await other.getByRole("button", { name: new RegExp(`^${day}, `) }).click();
+  // Her page opens on her own first free day, which can be in an earlier month than `day` (Day 33 story 1).
+  await openDay(other, day);
   await expect(timeButtons(other).first()).toBeVisible();
   expect(await timeButtons(other).allInnerTexts()).not.toContainEqual(expect.stringMatching(/^3:00 PM/));
 

@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import type { Page } from "@playwright/test";
 import { createHost, expect, signInAs, test, waitForEmails, type Host } from "./fixtures";
-import { fillDetails, guestEmail, openRoomyDay, timeButtons } from "./support/booking";
+import { fillDetails, guestEmail, openDay, openRoomyDay, timeButtons } from "./support/booking";
 
 /*
  * Day 31: a round-robin team event type, end to end. Sakif works 9–5 in Dhaka,
@@ -31,8 +31,10 @@ async function seedTeam(db: import("pg").Pool, owner: Host, member: Host) {
 /** Books 3:00 PM (Dhaka) on `day`, when both hosts work. Returns the confirmation's heading. */
 async function bookThreePm(guest: Page, path: string, day: string | null, name: string) {
   await guest.goto(path);
-  const picked = day ?? (await openRoomyDay(guest, 24)); // a near-whole day, so 3:00 PM isn't past
-  if (day) await guest.getByRole("button", { name: new RegExp(`^${day}, `) }).click();
+  // The first guest finds a near-whole day (so 3:00 PM isn't past); the second opens that same day, which may
+  // be in a later month than the one their page opens on.
+  const picked = day ?? (await openRoomyDay(guest, 24));
+  if (day) await openDay(guest, day);
   await timeButtons(guest)
     .filter({ hasText: /^3:00 PM/ })
     .click();

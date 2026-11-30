@@ -80,6 +80,27 @@ export async function openAnotherDay(page: Widget): Promise<string> {
   throw new Error("No other day with free times in the next 3 months");
 }
 
+/**
+ * Selects a day chosen earlier, on ANOTHER page ("Tuesday, 1 December 2026", as openRoomyDay returns it),
+ * moving forward to its month first. A fresh page opens on the month of its first free time, which needn't be
+ * the day's: on Monday 30 November the first guest's roomy day was 1 December, and the second guest's page,
+ * still on November, waited for a button that wasn't there (Day 33 story).
+ */
+export async function openDay(page: Widget, label: string): Promise<void> {
+  await expect(timeList(page)).toBeVisible(); // the page has loaded its month and picked a day
+  const month = label.split(" ").slice(-2).join(" "); // "December 2026", the calendar heading's format
+  const heading = page.locator('h3[aria-live="polite"]'); // the calendar's month (the times column has one too)
+  for (let months = 0; months < 3 && (await heading.innerText()) !== month; months++) {
+    const before = await heading.innerText();
+    await page.getByRole("button", { name: "Next month" }).click();
+    await expect(heading).not.toHaveText(before);
+  }
+  await expect(heading).toHaveText(month);
+  const day = page.getByRole("button", { name: new RegExp(`^${label}, `) });
+  await day.click();
+  await expect(day).toHaveAttribute("aria-pressed", "true");
+}
+
 /** Opens the host's booking page, picks the `nth` free time on a day with room, continues. Returns its label. */
 export async function chooseTime(page: Page, host: Host, nth = 0): Promise<string> {
   await page.goto(`/${host.username}/intro`);

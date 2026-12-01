@@ -609,6 +609,9 @@ change }`. Env `FCM_SERVICE_ACCOUNT` (base64 JSON key of the `meetready-push` se
   Installation ID (`message.fid`, FID mode on in the manifest); the registration-token APIs are deprecated and
   must not be mixed in (Day 36 story 7). Code that can run before Dart
   (FCM waking a closed app) needs native config (`google-services.json`), not Dart options.
+- **CI builds the APK on Java 21** (Day 36 story 10), like Android Studio's bundled JDK on the laptop: release
+  builds run lint vital on plugins too, and its Kotlin analysis needs Java 21 (`List.removeLast`). The app still
+  targets Java 17 bytecode. Keep CI's toolchain matched to the laptop's.
 - **Riverpod 3 rebuilds only LISTENED providers (Day 36 story 8):** a test that `read`s a provider whose async
   dependency changes waits forever on `.future`. Keep it listened (`container.listen`), as the app root does for
   `pushControllerProvider`, and let async dependencies (auth) load first.

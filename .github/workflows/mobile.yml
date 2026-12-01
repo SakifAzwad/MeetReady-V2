@@ -53,11 +53,13 @@ jobs:
         working-directory: mobile
     steps:
       - uses: actions/checkout@v6
-      # Gradle needs a JDK; pinned rather than whatever the runner has today.
+      # Gradle needs a JDK; pinned rather than whatever the runner has today. 21, like Android Studio's
+      # bundled one on the laptop: release builds run lint, and lint's Kotlin analysis calls Java 21 APIs
+      # (List.removeLast). On 17 it crashed checking firebase_core's plugin (Day 36 story 10).
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: 17
+          java-version: 21
           cache: gradle
           cache-dependency-path: |
             mobile/android/*.gradle*

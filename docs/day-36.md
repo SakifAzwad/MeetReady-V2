@@ -326,3 +326,21 @@ real test and the India-time copy pass.
 times" says nothing about how many are VISIBLE: folding, notice and timezones all cut it down. A test that clicks
 the nth time asks for a whole day. And a failure that depends on the hour can be reproduced at any hour by moving the
 test's timezone instead of waiting for the clock.
+
+### 10. The APK built on the laptop and failed in CI
+
+**Problem:** with Day 36 pushed, `Mobile / apk` failed after four minutes, though the same commit had built a release
+APK on Sakif's laptop. The error: `:firebase_core:lintVitalAnalyzeRelease` crashed with "Unexpected failure during lint
+analysis of FlutterFirebaseCorePlugin.kt", and underneath, `NoSuchMethodError: java.util.List.removeLast()`.
+
+**What I did:** read the bottom of the cause, not the top. Release builds run "lint vital" on every module, plugins
+included, and lint analyses Kotlin with code that calls `List.removeLast()`, a method that only exists from Java 21
+(sequenced collections). CI was pinned to Java 17; the laptop builds with Android Studio's bundled Java 21. Day 35's
+APK built on 17 because no plugin's Kotlin reached that path; firebase_core's does. The fix is one line: CI's
+`setup-java` uses 21. The app still compiles to Java 17 bytecode (`compileOptions`, `jvmTarget`), so nothing on the
+phone changes. Turning lint off for release builds would also have made it green, and hidden whatever lint vital
+exists to catch.
+
+**Lesson:** "works on my machine" for a build usually means a different toolchain. Pin CI to the same versions as the
+machine that works (Flutter was already pinned; the JDK wasn't matched), and read a `NoSuchMethodError` as "compiled
+for a newer runtime than it's running on".

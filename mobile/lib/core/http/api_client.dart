@@ -12,12 +12,14 @@ import 'debug_log.dart';
 /// Timeouts so a dead network fails in seconds instead of spinning forever; the
 /// screens then show the "offline" problem with a retry.
 final apiProvider = Provider<Dio>((ref) {
-  final dio = Dio(BaseOptions(
-    baseUrl: ref.watch(configProvider).apiBase,
-    connectTimeout: const Duration(seconds: 15),
-    receiveTimeout: const Duration(seconds: 15),
-    headers: {'Accept': 'application/json'},
-  ));
+  final dio = Dio(
+    BaseOptions(
+      baseUrl: ref.watch(configProvider).apiBase,
+      connectTimeout: const Duration(seconds: 15),
+      receiveTimeout: const Duration(seconds: 15),
+      headers: {'Accept': 'application/json'},
+    ),
+  );
   if (kDebugMode) dio.interceptors.add(DebugLog('api'));
   dio.interceptors.add(AuthInterceptor(tokens: ref.watch(tokenManagerProvider), dio: dio));
   ref.onDispose(dio.close);

@@ -13,11 +13,8 @@ import 'tokens.dart';
 /// with the same refresh token, the second would be refused and the app signed
 /// out. So every caller during a refresh gets the same Future.
 class TokenManager {
-  TokenManager({
-    required this._store,
-    required this._oauth,
-    DateTime Function()? clock,
-  }) : _clock = clock ?? DateTime.now;
+  TokenManager({required this._store, required this._oauth, DateTime Function()? clock})
+    : _clock = clock ?? DateTime.now;
 
   final TokenStore _store;
   final OAuthApi _oauth;
@@ -67,8 +64,7 @@ class TokenManager {
   /// A new access token. Every caller while one is running shares it.
   /// Null when the server refused (the session has ended); throws when the server
   /// couldn't be reached (the session is kept: being offline isn't signing out).
-  Future<String?> refresh() =>
-      _refreshing ??= _refresh().whenComplete(() => _refreshing = null);
+  Future<String?> refresh() => _refreshing ??= _refresh().whenComplete(() => _refreshing = null);
 
   Future<String?> _refresh() async {
     await load();

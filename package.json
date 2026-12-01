@@ -90,6 +90,9 @@
     ],
     "*.{json,md,css,yml}": [
       "prettier --write"
+    ],
+    "mobile/**/*.dart": [
+      "dart format"
     ]
   }
 }

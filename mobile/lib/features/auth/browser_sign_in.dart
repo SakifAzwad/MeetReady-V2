@@ -24,7 +24,7 @@ abstract interface class BrowserSignIn {
 /// that the redirect's `state` matches the request.
 class AppAuthBrowserSignIn implements BrowserSignIn {
   AppAuthBrowserSignIn(this._config, [FlutterAppAuth? appAuth])
-      : _appAuth = appAuth ?? FlutterAppAuth();
+    : _appAuth = appAuth ?? FlutterAppAuth();
 
   final AppConfig _config;
   final FlutterAppAuth _appAuth;

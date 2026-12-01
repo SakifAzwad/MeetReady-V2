@@ -31,8 +31,10 @@ jobs:
       # --enforce-lockfile: fail instead of quietly resolving other versions
       # than the ones committed in pubspec.lock.
       - run: flutter pub get --enforce-lockfile
+      # Format BEFORE generating: only our own files are checked. Generated files
+      # follow the generator's layout, not our page width (Day 34 story 10).
+      - run: dart format --output=none --set-exit-if-changed lib test
       # The .freezed.dart / .g.dart files aren't committed: make them here.
       - run: dart run build_runner build --delete-conflicting-outputs
-      - run: dart format --output=none --set-exit-if-changed lib test
       - run: flutter analyze
       - run: flutter test

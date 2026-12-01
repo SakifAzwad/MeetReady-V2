@@ -28,10 +28,12 @@ class OAuthApi {
   OAuthApi(this._config, [Dio? dio]) : _dio = dio ?? _defaultDio();
 
   static Dio _defaultDio() {
-    final dio = Dio(BaseOptions(
-      connectTimeout: const Duration(seconds: 15),
-      receiveTimeout: const Duration(seconds: 15),
-    ));
+    final dio = Dio(
+      BaseOptions(
+        connectTimeout: const Duration(seconds: 15),
+        receiveTimeout: const Duration(seconds: 15),
+      ),
+    );
     if (kDebugMode) dio.interceptors.add(DebugLog('oauth'));
     return dio;
   }
@@ -45,22 +47,21 @@ class OAuthApi {
     required String code,
     required String codeVerifier,
     required DateTime now,
-  }) =>
-      _token({
-        'grant_type': 'authorization_code',
-        'code': code,
-        'code_verifier': codeVerifier,
-        'redirect_uri': AppConfig.redirectUri,
-        'client_id': AppConfig.clientId,
-        'resource': AppConfig.resource,
-      }, now);
+  }) => _token({
+    'grant_type': 'authorization_code',
+    'code': code,
+    'code_verifier': codeVerifier,
+    'redirect_uri': AppConfig.redirectUri,
+    'client_id': AppConfig.clientId,
+    'resource': AppConfig.resource,
+  }, now);
 
   Future<TokenSet> refresh(String refreshToken, DateTime now) => _token({
-        'grant_type': 'refresh_token',
-        'refresh_token': refreshToken,
-        'client_id': AppConfig.clientId,
-        'resource': AppConfig.resource,
-      }, now);
+    'grant_type': 'refresh_token',
+    'refresh_token': refreshToken,
+    'client_id': AppConfig.clientId,
+    'resource': AppConfig.resource,
+  }, now);
 
   /// RFC 7009. Best effort: signing out on the phone must work offline too, so
   /// a failure here is swallowed (the token then dies when it would anyway).
@@ -88,8 +89,10 @@ class OAuthApi {
         options: Options(contentType: Headers.formUrlEncodedContentType),
       );
       final json = response.data!;
-      debugPrint('[oauth] granted: scope="${json['scope']}", '
-          'refresh_token=${json['refresh_token'] != null}, expires_in=${json['expires_in']}');
+      debugPrint(
+        '[oauth] granted: scope="${json['scope']}", '
+        'refresh_token=${json['refresh_token'] != null}, expires_in=${json['expires_in']}',
+      );
       return TokenSet.fromTokenResponse(json, now);
     } on DioException catch (e) {
       final status = e.response?.statusCode;

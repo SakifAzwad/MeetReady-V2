@@ -69,7 +69,9 @@ class AuthController extends AsyncNotifier<AuthStatus> {
     }
     debugPrint('[auth] got a code; exchanging it');
 
-    final tokens = await ref.read(oauthApiProvider).exchangeCode(
+    final tokens = await ref
+        .read(oauthApiProvider)
+        .exchangeCode(
           code: result.code,
           codeVerifier: result.codeVerifier,
           now: ref.read(clockProvider)(),

@@ -317,3 +317,21 @@ AppAuth's activity has none of the saved request (state, PKCE verifier), so it r
 **Lesson:** when a failure has no message, the first fix is to make it say something. Ten lines of logging found in
 one run what an hour of guessing wouldn't have. And a template default can collide with a library's assumptions:
 the log named the library, the library's message named the missing state, and the manifest explained why.
+
+### 10. The Mobile workflow failed on formatting
+
+**Problem:** after the last push, `Mobile / check` went red at `dart format --set-exit-if-changed`: 8 files
+"changed". Seven were the files from the logging and analyzer fixes, committed without running `dart format`.
+The eighth was `models.g.dart`, which isn't even in git.
+
+**What I did:** two causes, two fixes.
+
+- **Generated code was being format-checked.** CI ran `build_runner` first, then checked formatting over `lib/`,
+  generated files included. The generator lays out its output its own way, not at our page width of 100. The format
+  step now runs BEFORE `build_runner`, so it checks only files we write.
+- **Nothing formatted Dart before a commit.** The web side has had that since Day 1: Husky runs lint-staged,
+  which runs Prettier on staged files. Now lint-staged also runs `dart format` on staged `mobile/**/*.dart`, so an
+  unformatted Dart file can't be committed (it needs `dart` on the PATH, which Flutter puts there).
+
+**Lesson:** check only what you own (generated code is the generator's business), and put a rule where it can't be
+forgotten: in the commit hook, not in a list of steps someone runs by hand.

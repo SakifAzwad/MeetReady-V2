@@ -21,10 +21,7 @@ class AuthInterceptor extends Interceptor {
   static const _retried = 'meetready.retried';
 
   @override
-  Future<void> onRequest(
-    RequestOptions options,
-    RequestInterceptorHandler handler,
-  ) async {
+  Future<void> onRequest(RequestOptions options, RequestInterceptorHandler handler) async {
     try {
       final token = await _tokens.accessToken();
       if (token != null) options.headers['Authorization'] = 'Bearer $token';
@@ -38,10 +35,7 @@ class AuthInterceptor extends Interceptor {
   }
 
   @override
-  Future<void> onError(
-    DioException err,
-    ErrorInterceptorHandler handler,
-  ) async {
+  Future<void> onError(DioException err, ErrorInterceptorHandler handler) async {
     final options = err.requestOptions;
     if (err.response?.statusCode != 401 || options.extra[_retried] == true) {
       handler.next(err);

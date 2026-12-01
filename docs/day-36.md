@@ -21,7 +21,11 @@
 - **Tests:** 24 new server unit tests (FCM client 8, devices 6, push text 3, job 7) + 4 API tests; the app's E2E
   test now registers a phone, books, checks the fake FCM got the notification without the notes, checks the host's
   own cancel sent nothing, and that Disconnect deleted the phone. Flutter: 16 new tests (53 in all).
-- **Not checked on the phone yet** (written blind, like Days 34 and 35): see "First run" below.
+- **Checked on the phone** (Samsung, Android 16) against production: the permission card, a notification for a
+  guest's booking with the app closed, a tap opening that booking, the snackbar with the app open, no notification
+  for the host's own cancel, and the device row gone after sign-out and back after sign-in. Getting there took six
+  fixes after the first run (stories 6–11): two tests, the move to Firebase Installation IDs, CI's Java, and the
+  service account's role.
 
 ## 1. Decisions
 
@@ -159,6 +163,11 @@ mobile/pubspec.yaml, pubspec.lock             firebase_core 5.2, firebase_messag
 ```
 
 ## 3. First run (written blind)
+
+**How it went:** the server side ran here first and passed. On the laptop and in CI it took: a Windows-only test bug
+(story 6), the analyzer flagging firebase_messaging 17's deprecated token API, which moved everything to FIDs
+(story 7), two Riverpod test fixes (story 8), an older clock-dependent E2E test (story 9), Java 21 for the CI APK
+(story 10), and the role on the right service account (story 11). Then every check in runbook step 27 passed.
 
 The server side ran here: unit tests, typecheck, lint and the app's E2E test against the production build. The
 Flutter side has not been compiled. What to look at first:
@@ -344,3 +353,21 @@ exists to catch.
 **Lesson:** "works on my machine" for a build usually means a different toolchain. Pin CI to the same versions as the
 machine that works (Flutter was already pinned; the JDK wasn't matched), and read a `NoSuchMethodError` as "compiled
 for a newer runtime than it's running on".
+
+### 11. The role was in the description box
+
+**Problem:** with everything deployed, no notification arrived, and Sentry reported `FCM refused a notification:
+PERMISSION_DENIED` from the `push` step. So the job ran, found the phone, and got an access token from Google (a
+broken key fails earlier, at the token swap): FCM itself refused the send.
+
+**What I did:** checked who holds the permission, not just whether a role exists. The IAM page listed
+`firebase-adminsdk-fbsvc` with _Firebase Cloud Messaging API Admin_, and no `meetready-push` at all. The Service
+Accounts page showed why: `meetready-push`, whose key was in Vercel, had "Firebase Cloud Messaging API Admin" in its
+**Description**, a free-text label that grants nothing. Google's create wizard asks for a description on its first
+page; the role is on an optional second one. The fix: grant the role to `meetready-push` on the IAM page, and remove
+the extra one from Firebase's admin account. No redeploy or new key was needed, because Google checks the role on
+every send. The runbook's step 1 now says where the role goes and how to check it on the IAM page.
+
+**Lesson:** the error was exact, and the runbook already mapped `PERMISSION_DENIED` to "the role is missing". The
+mistake was checking that the role existed somewhere, not that the account whose key we use held it. For access
+problems, start from the credential in use and look at what IT can do.

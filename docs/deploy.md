@@ -875,8 +875,12 @@ same Google Cloud project as sign-in), Android app `io.github.sakifazwad.meetrea
 
 1. **A service account that can only send notifications** (least privilege: Firebase's own "Admin SDK" account can
    do far more). [Google Cloud console](https://console.cloud.google.com) → project `meetready-513906` →
-   **IAM & Admin → Service accounts → Create service account**. Name `meetready-push`. Role: **Firebase Cloud
-   Messaging API Admin**. Done.
+   **IAM & Admin → Service accounts → Create service account**. Name `meetready-push` → **Create and continue**.
+   On the second page, **Grant this service account access to project**: **Select a role** → _Firebase Cloud
+   Messaging API Admin_ → **Continue** → **Done**. (Not the **Description** box on the first page: that's a label
+   and grants nothing. Day 36 story 11.)
+   **Check it:** **IAM & Admin → IAM** lists `meetready-push@meetready-513906.iam.gserviceaccount.com` with exactly
+   that role. Not listed = no role (IAM only shows accounts that have one): **Grant access** there and add it.
 2. **Its key:** open `meetready-push` → **Keys → Add key → Create new key → JSON**. A `.json` file downloads. It is a
    password: never commit it or paste it in a chat. As one line of base64, on the clipboard (PowerShell):
    ```powershell

@@ -352,9 +352,8 @@ change }`. Env `FCM_SERVICE_ACCOUNT` (base64 JSON key of the `meetready-push` se
 
 ## Next (from `docs/backlog.md`)
 
-1. **Day 36 is written; the Flutter side isn't run yet.** Its first run (Gradle with the Google Services plugin,
-   the service account key in Vercel, notifications on the phone) may bring fixes: add them as stories in
-   `docs/day-36.md`.
+1. **Day 36 is done and checked on the phone** (stories 6–11 have the fixes: FIDs instead of tokens, Java 21 in CI,
+   the role on `meetready-push`). Push any remaining Day 36 commits and check `CI` and `Mobile` are green.
 2. **Next: the showcase day:** a GitHub Release with the signed APK, a "Mobile app" README section with
    screenshots and a GIF (notifications included). Then pick from the backlog. Days are numbered as usual, not
    A/B/C (Sakif's call). Propose the plan with open questions first. Flutter runs on Sakif's Windows laptop (his

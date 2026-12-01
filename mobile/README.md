@@ -33,6 +33,10 @@ Mobile page builds one by hand.
 A build from the laptop (`flutter run`, debug) is signed with the laptop's debug key, so switching between it and a
 CI build needs one uninstall (`adb uninstall io.github.sakifazwad.meetready`) and a new sign-in.
 
+A laptop RELEASE build has the same key as CI's, but version code 1 (from `pubspec.yaml`), and Android refuses to
+install an older version code over a newer one (`INSTALL_FAILED_VERSION_DOWNGRADE`). Either uninstall first, or give
+the laptop build a number above the latest CI run: `flutter build apk --release --build-number <run + 1>`.
+
 ## Release builds and signing
 
 Release builds are signed with the upload key named in `android/key.properties` (gitignored; without it they use

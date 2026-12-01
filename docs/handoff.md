@@ -616,6 +616,8 @@ change }`. Env `FCM_SERVICE_ACCOUNT` (base64 JSON key of the `meetready-push` se
   `pushControllerProvider`, and let async dependencies (auth) load first.
 - **File paths aren't URL paths (Day 36 story 6):** Sakif runs tests on Windows, where `path.relative` gives `\`.
   Anything that turns a file path into a URL or a route normalises with `split(sep).join("/")`.
+- **CI `check` runs about 8–10 minutes** (Day 36 story 12): its limit is 15. If it grows past that, shard the unit tests
+  (`vitest --shard`) rather than raising the limit again.
 - **The full unit suite takes over 15 minutes in the cloud workspace** (Day 36): run it in the background
   (`npx vitest run --reporter=dot > /tmp/unit.log`), and the changed files' tests in the foreground first.
 - **`EventInfo.team` routes the widget's requests** (`ownerOf` → `/api/slots?team=…`) as well as naming the host:

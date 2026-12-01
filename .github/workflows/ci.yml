@@ -12,7 +12,9 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # 15, like e2e (Day 36 story 12): the unit tests (each file its own in-memory Postgres) grew to 6–8 minutes,
+    # the job to 8–10, and runners vary by a minute or more. At 10 a passing run was cancelled.
+    timeout-minutes: 15
     # A real PostgreSQL for the race tests (src/server/booking.race.test.ts).
     # PGlite covers everything else but is a single connection, so it can't
     # run two transactions at once.

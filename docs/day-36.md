@@ -371,3 +371,16 @@ every send. The runbook's step 1 now says where the role goes and how to check i
 **Lesson:** the error was exact, and the runbook already mapped `PERMISSION_DENIED` to "the role is missing". The
 mistake was checking that the role existed somewhere, not that the account whose key we use held it. For access
 problems, start from the credential in use and look at what IT can do.
+
+### 12. Cancelled, not failed
+
+**Problem:** the wrap-up commit's `CI / check` was "Cancelled after 10m": no test had failed.
+
+**What I did:** compared the job's steps across the last runs, through the GitHub CLI. `npm test` had gone from 5 m
+52 s (before Day 36) to 6 m 06 s, 7 m 05 s and over 7 m 42 s, and the whole job from 7 m 45 s to 9 m 11 s and then past
+the 10-minute limit. Day 36 added 28 unit tests, each test file making its own in-memory Postgres (PGlite), and GitHub's
+runners vary by a minute or more. The limit is now 15 minutes, like `e2e`'s.
+
+**Lesson:** a timeout set close to today's run time is a failure waiting for the next feature. Leave headroom, and
+when a job slows down, look at step times across runs, not at one log. (If it reaches 15, the next step is splitting
+the unit tests across two runners, which Vitest supports with `--shard`.)

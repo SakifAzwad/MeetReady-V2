@@ -19,6 +19,11 @@ test("the landing page and login page load", async ({ page }) => {
   const check = failOnConsoleErrors(page);
   expect((await page.goto("/"))?.status()).toBe(200);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  // Day 37: the app's download goes to the release page (install notes first), never a fixed version.
+  await expect(page.getByRole("link", { name: "Get the Android app" }).first()).toHaveAttribute(
+    "href",
+    "https://github.com/SakifAzwad/MeetReady-V2/releases/latest",
+  );
   expect((await page.goto("/login"))?.status()).toBe(200);
   await expect(page.getByRole("button", { name: /Google/ })).toBeVisible();
   check();

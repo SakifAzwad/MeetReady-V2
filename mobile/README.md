@@ -3,7 +3,7 @@
 The host's companion app: sign in with MeetReady, see your bookings on your own clock, open one, join it, cancel it
 or mark a no-show, and get a notification when someone books, moves or cancels. Android for now. It talks to the web app's REST API ([docs/api.md](../docs/api.md)); how and why
 it's built: [docs/day-34.md](../docs/day-34.md), [docs/day-35.md](../docs/day-35.md) and
-[docs/day-36.md](../docs/day-36.md).
+[docs/day-36.md](../docs/day-36.md); its first release: [docs/day-37.md](../docs/day-37.md).
 
 ## Run it
 
@@ -23,9 +23,14 @@ adb reverse tcp:3000 tcp:3000      # the phone's localhost:3000 is the laptop's
 flutter run --dart-define=API_BASE=http://localhost:3000
 ```
 
+## Install the app
+
+**The release:** <https://github.com/SakifAzwad/MeetReady-V2/releases/latest>. Open it on the phone, download
+`meetready-X.Y.Z.apk` and follow the install notes there. Each release is checked and signed by CI (Day 37).
+
 ## Install the latest build (no laptop needed)
 
-Every push to `main` that touches `mobile/` builds a signed release APK (Day 35). On GitHub: **Actions → Mobile →**
+Between releases, every push to `main` that touches `mobile/` builds a signed release APK (Day 35). On GitHub: **Actions → Mobile →**
 the latest run → **Artifacts → meetready-apk-N**, unzip, and open the `.apk` on the phone (allow installs from that
 app once). Each one installs over the last: same key, higher version code. Kept 14 days; **Run workflow** on the
 Mobile page builds one by hand.
@@ -46,6 +51,38 @@ fails without them. Making the key and the secrets: [docs/day-35.md](../docs/day
 ```powershell
 flutter build apk --release --target-platform android-arm64
 adb install -r build\app\outputs\flutter-apk\app-release.apk
+```
+
+## Releasing
+
+A tag `mobile-vX.Y.Z` publishes a GitHub Release ([docs/day-37.md](../docs/day-37.md); one-time setup in
+[docs/deploy.md](../docs/deploy.md) step 28):
+
+1. Set `version:` in `pubspec.yaml` (1.0.1 for fixes, 1.1.0 for features; leave `+1`, CI sets the build number).
+2. Add a `## X.Y.Z` section at the top of [CHANGELOG.md](CHANGELOG.md): it becomes the release notes.
+3. Push to `main`, wait for **Mobile** to go green, then tag that commit:
+   ```powershell
+   git tag -a mobile-v1.0.1 -m "MeetReady for Android 1.0.1"
+   git push origin mobile-v1.0.1
+   ```
+
+The `Mobile` workflow then checks the tag against `pubspec.yaml` and the changelog (`tool/release_notes.sh check`,
+before building), builds and signs the APK as on `main`, checks its version (`aapt2`) and signature (`apksigner`),
+signs its build provenance, and publishes the APK with its SHA-256 (`gh release create`). The version code is the
+workflow's run number, shared with the `main` builds, so a release always installs over them.
+
+Every release must show the same certificate fingerprint in its notes: a different one means a different key, and
+Android would refuse it as an update.
+
+## Screenshots for the README
+
+`tool/shots.ps1` (Day 37) takes `docs/images/app-*.png` and `app-notification.gif` from a phone over adb: you drive
+the app, it captures, with a clean status bar (Android's demo mode) and light mode, both put back at the end. Needs
+`adb` and `ffmpeg` (`winget install Gyan.FFmpeg`). What to book first: [docs/day-37.md](../docs/day-37.md).
+
+```powershell
+.\mobile\tool\shots.ps1                                 # from the repo root
+.\mobile\tool\shots.ps1 -ConvertOnly -GifStart 3 -GifLength 11   # trim the GIF without recording again
 ```
 
 ## Notifications (Day 36)
@@ -72,6 +109,8 @@ CI runs the same (`.github/workflows/mobile.yml`) when anything in `mobile/` cha
 - `lib/features/booking/`: one booking's details, cancel and no-show (Day 35).
 - `lib/features/push/`: notifications (Day 36): Firebase behind `PushService`, the phone's registration, taps.
 - `lib/app/`: the router (one auth redirect) and the theme.
+- `tool/`: `release_notes.sh` (the release's guard and notes, run by CI) and `shots.ps1` (README screenshots).
+- `CHANGELOG.md`: one section per release, used as its notes.
 
 Debug builds print one line per request and sign-in step (`[api]`, `[oauth]`, `[auth]`), never tokens.
 

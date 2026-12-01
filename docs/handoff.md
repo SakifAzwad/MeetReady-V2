@@ -1,7 +1,7 @@
-# Handoff: starting a new chat (after Day 36)
+# Handoff: starting a new chat (after Day 37)
 
-Read this first in a new chat. It replaces the long Days 1–36 conversations. Details live in `docs/day-01.md` …
-`docs/day-36.md`; the plan lives in `docs/backlog.md`.
+Read this first in a new chat. It replaces the long Days 1–37 conversations. Details live in `docs/day-01.md` …
+`docs/day-37.md`; the plan lives in `docs/backlog.md`.
 
 ## Where things stand
 
@@ -341,6 +341,24 @@ change }`. Env `FCM_SERVICE_ACCOUNT` (base64 JSON key of the `meetready-push` se
     `google-services.json` (committed) + Google Services Gradle plugin 4.5.0; `Firebase.initializeApp()` in `main`.
     Icon `res/drawable/ic_notification.xml` (white silhouette), colour `@color/notification`. Firebase project
     `meetready-513906` (number 817153536309), same Google Cloud project as sign-in.
+  - First release (Day 37): a tag `mobile-vX.Y.Z` runs `mobile.yml` (tags skip its path filter): `check` starts
+    with `mobile/tool/release_notes.sh check` (tag = `mobile-v` + `pubspec.yaml` version, non-empty `## X.Y.Z` in
+    `mobile/CHANGELOG.md`) → `apk` (unchanged) → `release` (the only job with write: `contents`, `id-token`,
+    `attestations`): downloads the run's artifact, renames it `meetready-X.Y.Z.apk`, `aapt2 dump badging` must show
+    that versionName and the run number as versionCode, `apksigner` gives the certificate SHA-256 (printed in the
+    notes), `.sha256` file, `actions/attest-build-provenance@v3`, then `gh release create` (draft → upload → publish,
+    as immutable releases need) with notes from `release_notes.sh notes` (changelog section unwrapped to one line
+    per paragraph + install notes + checks). Release in `mobile.yml` on purpose: one run counter = versionCode, so
+    a release installs over CI APKs. `pubspec.yaml` 1.0.0+1. Immutable releases = a repo setting (runbook step
+    28). Landing page: **Get the Android app** (feature + FAQ) → `ANDROID_RELEASE_URL` = `REPO_URL/releases/latest`
+    (`src/lib/site.ts`), checked by the smoke test. README "Mobile app" section: `docs/images/app-agenda.png`,
+    `app-booking.png`, `app-notification.png`, `app-notification.gif`, made on the laptop by `mobile/tool/shots.ps1`
+    (adb: SystemUI demo mode, light mode, `screencap`, `screenrecord` stopped with `pkill -INT`, ffmpeg palette GIF;
+    all restored in `finally`; `-ConvertOnly` re-trims). Demo data: production, the demo account, `example.com`
+    guests (day-37.md, "Taking the screenshots"). Launcher icon (story 8): adaptive, vector layers in
+    `res/drawable/ic_launcher_{background,foreground,monochrome}.xml` + `mipmap-anydpi-v26/ic_launcher.xml`, the
+    web logo mapped onto the visible 72dp of the 108dp grid; `mipmap-*dpi/ic_launcher.png` from `src/app/icon.svg`
+    for Android 7.
 - **Numbers:** 959 unit tests (+ 14 race tests on real Postgres) + 60 E2E tests + 6 smoke tests + 16 evals (16/16 on
   Groq, Sakif, after Day 32) + 53 Flutter tests (Day 36); typecheck, lint, format, `drizzle-kit check` and build all green. 19 migrations
   (0000–0018).
@@ -352,12 +370,13 @@ change }`. Env `FCM_SERVICE_ACCOUNT` (base64 JSON key of the `meetready-push` se
 
 ## Next (from `docs/backlog.md`)
 
-1. **Day 36 is done and checked on the phone** (stories 6–11 have the fixes: FIDs instead of tokens, Java 21 in CI,
-   the role on `meetready-push`). Push any remaining Day 36 commits and check `CI` and `Mobile` are green.
-2. **Next: the showcase day:** a GitHub Release with the signed APK, a "Mobile app" README section with
-   screenshots and a GIF (notifications included). Then pick from the backlog. Days are numbered as usual, not
-   A/B/C (Sakif's call). Propose the plan with open questions first. Flutter runs on Sakif's Windows laptop (his
-   Samsung phone, Android 16); code against his `pubspec.lock`, and ask for any file you'd otherwise guess.
+1. **Day 37 is built, not yet released.** Sakif: push it, turn on immutable releases, take the screenshots
+   (`mobile/tool/shots.ps1`, day-37.md "Taking the screenshots"), then tag `mobile-v1.0.0` and check the release
+   (runbook step 28). The release job has never run: if it fails, start from its log (day-37.md "First run").
+   Add first-run stories to day-37.md.
+2. **Then pick from the backlog.** Days are numbered as usual, not A/B/C (Sakif's call). Propose the plan with open
+   questions first. Flutter runs on Sakif's Windows laptop (his Samsung phone, Android 16); code against his
+   `pubspec.lock`, and ask for any file you'd otherwise guess. Before 2027: Android developer registration (backlog).
 3. Email: Resend's test sender only reaches Sakif's own address until he buys a domain (planned).
 
 ## How Sakif works
@@ -608,6 +627,12 @@ change }`. Env `FCM_SERVICE_ACCOUNT` (base64 JSON key of the `meetready-push` se
   Installation ID (`message.fid`, FID mode on in the manifest); the registration-token APIs are deprecated and
   must not be mixed in (Day 36 story 7). Code that can run before Dart
   (FCM waking a closed app) needs native config (`google-services.json`), not Dart options.
+- **Releases (Day 37):** the versionCode is `mobile.yml`'s run number, so releases must stay in that workflow
+  (a new workflow restarts at 1 and every phone refuses it: story 1). A release needs `pubspec.yaml`'s version, a
+  `## X.Y.Z` changelog section and the tag `mobile-vX.Y.Z` to agree. GitHub shows every newline in release notes
+  as a line break: the script unwraps (story 2). An immutable release can't change after publishing, and its tag
+  can't be reused: a bad release is fixed by the next version. Every release must show the same certificate
+  fingerprint (a different key can't update existing installs).
 - **CI builds the APK on Java 21** (Day 36 story 10), like Android Studio's bundled JDK on the laptop: release
   builds run lint vital on plugins too, and its Kotlin analysis needs Java 21 (`List.removeLast`). The app still
   targets Java 17 bytecode. Keep CI's toolchain matched to the laptop's.

@@ -24,13 +24,18 @@ their own words, and the host can book or check meetings from Claude.
   Client ID Metadata Documents, PKCE, tokens bound to the server and rotating refresh tokens. Where the client
   supports it, every change needs a confirm form that the model can't fill in.
   ([Day 21](docs/day-21.md), [Day 22](docs/day-22.md), [Day 24](docs/day-24.md))
+- **A Flutter app for hosts, on the same OAuth server.** Sign-in through the system browser with PKCE, one token
+  refresh at a time (refresh tokens rotate), the week on the host's own clock, buttons decided by the server, and
+  push notifications that never show a guest's notes. Released from a tag as a signed APK with build provenance.
+  ([Mobile app](#mobile-app), Days 33–37)
 - **A booking widget for any website, inline or as a popup.** A small script with no dependencies frames one page
   that only that route allows to be framed. Messages are checked by origin and by source, and never carry the
   guest's details. The frame resizes itself, and Escape works from inside it. ([Day 27](docs/day-27.md))
 - **AI meeting briefs with five layers of protection against prompt injection,** plus a cost log for every call
   and evals against the real model. ([Day 18](docs/day-18.md))
 - **Production work around the core.** Google Calendar sync with Meet links, background jobs with retries, rate
-  limits, and Sentry with a privacy scrubber. About 900 unit tests and 58 browser tests run in CI.
+  limits, and Sentry with a privacy scrubber. About 960 unit tests, 60 browser tests and 53 Flutter tests run in
+  CI.
   ([Days 11–17](#design-notes))
 
 ## Screenshots
@@ -66,6 +71,37 @@ They can disconnect from the dashboard at any time.
 
 Claude booking a meeting through MeetReady's MCP server, with the confirm step:
 ![Claude booking a meeting through MeetReady's MCP server, with the confirm step](docs/images/claude.png)
+
+## Mobile app
+
+MeetReady for hosts on Android, built with Flutter: the week on the host's own clock, each booking's details with
+the AI brief, cancel and no-show, and a notification when a guest books, moves or cancels. It talks to the web app
+through a versioned REST API ([docs/api.md](docs/api.md)).
+
+**[Download the latest release](https://github.com/SakifAzwad/MeetReady-V2/releases/latest)** (Android 7 or newer,
+64-bit ARM). It isn't on Google Play yet: the release page says how to install it and how to check the file (its
+SHA-256, a signed build provenance, the signing certificate).
+
+|                                                  This week, on the host's clock                                                  |                                                   A booking, with the AI brief                                                    |                                                        A guest just booked                                                        |
+| :------------------------------------------------------------------------------------------------------------------------------: | :-------------------------------------------------------------------------------------------------------------------------------: | :-------------------------------------------------------------------------------------------------------------------------------: |
+| <img src="docs/images/app-agenda.png" width="250" alt="The app's agenda: this week's meetings, day by day, on the host's clock"> | <img src="docs/images/app-booking.png" width="250" alt="A booking's details: the guest, their own time, the AI brief, Join Meet"> | <img src="docs/images/app-notification.png" width="250" alt="The notification shade: New booking, the guest's name and the time"> |
+
+A guest books on the laptop. Seconds later the host's phone shows the notification, and a tap opens that booking:
+
+<img src="docs/images/app-notification.gif" width="320" alt="A notification arrives on the phone's home screen; a tap opens the booking with the AI brief">
+
+Worth reading in [`mobile/`](mobile/README.md):
+
+- **Sign-in** ([Day 34](docs/day-34.md)): the system browser with PKCE, tokens in Keystore-backed storage, and
+  ONE refresh at a time, because a rotating refresh token works once and two parallel refreshes sign the host out.
+- **The server decides the buttons** ([Day 35](docs/day-35.md)): Cancel and No-show come from the booking's
+  `actions`, re-asked when the meeting starts and ends, instead of a second copy of the rules in Dart.
+- **Notifications** ([Day 36](docs/day-36.md)): the booking's background job calls FCM over plain `fetch` with a
+  JWT signed by `node:crypto`. A retried send replaces itself on the phone, and a phone belongs to whoever signed
+  in on it last.
+- **Releases** ([Day 37](docs/day-37.md)): pushing a tag `mobile-vX.Y.Z` checks it against `pubspec.yaml` and
+  the changelog, builds the signed APK, checks its version and certificate, attests where it came from, and
+  publishes an immutable GitHub Release.
 
 ## Architecture
 
@@ -104,10 +140,14 @@ flowchart LR
     google["Google Calendar<br/>busy times, events"]
     resend["Resend<br/>emails"]
     sentry["Sentry<br/>errors"]
+    fcm["Firebase Cloud Messaging<br/>notifications"]
 
     inngest --> google
     inngest --> resend
+    inngest --> fcm
   end
+
+  fcm -.->|push| phone
 
   pages --> pg
   pages --> redis
@@ -118,8 +158,8 @@ flowchart LR
 
 The slot function is the centre. It takes working hours, bookings and Google busy times and returns free times,
 with no database or clock inside it. Every surface asks it, so the booking page, the AI assistant and Claude can
-never disagree about when the host is free. Writing to Google Calendar and sending emails run as background jobs with
-retries, so a booking is saved first and a slow service can't lose it.
+never disagree about when the host is free. Writing to Google Calendar, sending emails and notifying the host's phone run as
+background jobs with retries, so a booking is saved first and a slow service can't lose it.
 
 ## AI features
 
@@ -137,7 +177,8 @@ Groq server, so CI never calls a real model. `npm run eval` checks the prompts a
 Next.js 16 (App Router, Cache Components) · TypeScript (strict) · PostgreSQL on Neon · Drizzle ORM · Better Auth
 (Google login and OAuth 2.1 server) · Zod · shadcn/ui-style components (Radix) · React Hook Form · date-fns +
 `@date-fns/tz` · Vercel AI SDK + Groq · MCP TypeScript SDK · Inngest · Upstash Redis · Google Calendar API ·
-Resend · Sentry · Vitest + fast-check · PGlite (Postgres in-process for tests) · Playwright · GitHub Actions
+Resend · Sentry · Vitest + fast-check · PGlite (Postgres in-process for tests) · Playwright · GitHub Actions ·
+Flutter (Riverpod, go_router, dio, freezed) · Firebase Cloud Messaging
 
 ## Getting started
 
@@ -295,6 +336,11 @@ Each day of the build has its own write-up with the decisions, the reasons and t
   `node:crypto`), never to the host who made the change, with only the type, name and time; a tap opens the booking.
   Phones are a REST resource (a phone belongs to whoever signed in last), Disconnect removes them, and Android's
   tag makes a retried send replace itself. 53 Dart tests.
+- [Day 37: The app's first release](docs/day-37.md): Flutter, part 5. A tag `mobile-v1.0.0` publishes the
+  signed APK as a GitHub Release from the same workflow as the CI builds (so its version code is above all of
+  them), after checking the tag against `pubspec.yaml` and the changelog, and the APK's version and certificate.
+  Signed build provenance, an immutable release, install notes that say what Android will ask, and the README's
+  phone screenshots and GIF taken over adb by a script.
 - [Deploying](docs/deploy.md): the runbook for Vercel + Neon (branch per preview), Google, Resend and GitHub.
 - [Backlog](docs/backlog.md): everything not built yet, with the reason and when it fits.
 - [Handoff](docs/handoff.md): one-page summary of the state, conventions and gotchas, for picking the work up fresh.

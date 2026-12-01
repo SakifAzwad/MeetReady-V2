@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Day 37: the launcher icon, drawn from the web logo (src/app/icon.svg) on Android's adaptive-icon grid:
+     a 108dp canvas of which about the middle 72dp shows, with the mark inside the 66dp safe zone. -->
+<!-- The monochrome layer (Android 13+ themed icons): the window alone. The system colours it; only the
+     shape counts. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M42.75,40.5h22.5a7.875,7.875 0,0 1 7.875,7.875v11.25a7.875,7.875 0,0 1 -7.875,7.875h-22.5a7.875,7.875 0,0 1 -7.875,-7.875v-11.25a7.875,7.875 0,0 1 7.875,-7.875z"
+        android:strokeWidth="5.062"
+        android:strokeColor="#FFFFFFFF" />
+</vector>

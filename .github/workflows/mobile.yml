@@ -3,11 +3,15 @@ name: Mobile
 # Day 34: the Flutter app's checks. Only when mobile/ (or this file) changes,
 # so a web-only push doesn't spend minutes installing Flutter.
 # Day 35: on main (and when run by hand), the APK too, as a download.
+# Day 37: a tag mobile-vX.Y.Z also publishes that APK as a GitHub Release (the
+# release job). Path filters aren't evaluated for tag pushes, so every such tag
+# runs, whatever it changed.
 on:
   pull_request:
     paths: ["mobile/**", ".github/workflows/mobile.yml"]
   push:
     branches: [main]
+    tags: ["mobile-v*"]
     paths: ["mobile/**", ".github/workflows/mobile.yml"]
   workflow_dispatch:
 
@@ -24,6 +28,11 @@ jobs:
         working-directory: mobile
     steps:
       - uses: actions/checkout@v6
+      # Day 37: a release tag must match pubspec.yaml's version and have notes in
+      # CHANGELOG.md. Checked first, so a wrong tag fails in seconds, not after the build.
+      - name: Check the release tag
+        if: startsWith(github.ref, 'refs/tags/mobile-v')
+        run: bash tool/release_notes.sh check "$GITHUB_REF_NAME"
       - uses: subosito/flutter-action@v2
         with:
           # The version on the laptop (flutter --version): same analyzer, same formatter.
@@ -106,3 +115,67 @@ jobs:
           path: mobile/build/meetready-${{ github.run_number }}.apk
           if-no-files-found: error
           retention-days: 14
+
+  # Day 37: a tag mobile-vX.Y.Z publishes the apk job's APK as a GitHub Release.
+  # In this workflow on purpose: the run number is the versionCode and each
+  # workflow counts its own runs, so a release here is numbered above every CI
+  # APK already installed, and Android installs it over them. (A separate
+  # release.yml would start at 1: INSTALL_FAILED_VERSION_DOWNGRADE.)
+  release:
+    needs: apk
+    if: startsWith(github.ref, 'refs/tags/mobile-v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Only this job can write: the release, and the provenance's signature
+    # (a short-lived Sigstore certificate for this run, from GitHub's OIDC token).
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v6
+        with:
+          name: meetready-apk-${{ github.run_number }}
+          path: dist
+      # The same file the apk job built, renamed by its version. Then checked:
+      # aapt2 reads the version Android will see, apksigner the signature and the
+      # certificate the notes print (every release must show the same one).
+      - name: Check the APK
+        id: apk
+        run: |
+          version="${GITHUB_REF_NAME#mobile-v}"
+          apk="dist/meetready-$version.apk"
+          mv "dist/meetready-$GITHUB_RUN_NUMBER.apk" "$apk"
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 | sort -V | tail -1)
+          badging=$("$tools/aapt2" dump badging "$apk" | head -1)
+          echo "$badging"
+          case "$badging" in
+            *"versionCode='$GITHUB_RUN_NUMBER'"*"versionName='$version'"*) ;;
+            *) echo "::error::The APK isn't version $version ($GITHUB_RUN_NUMBER)."; exit 1 ;;
+          esac
+          digest=$("$tools/apksigner" verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+          if [ -z "$digest" ]; then echo "::error::apksigner found no signer."; exit 1; fi
+          cert=$(echo "$digest" | tr a-f A-F | sed 's/../&:/g; s/:$//')
+          (cd dist && sha256sum "meetready-$version.apk" > "meetready-$version.apk.sha256")
+          echo "apk=$apk" >> "$GITHUB_OUTPUT"
+          echo "cert=$cert" >> "$GITHUB_OUTPUT"
+      # Signed build provenance: "this file came from this workflow, at this
+      # commit". Anyone can check it: gh attestation verify <apk> -R <repo>.
+      - uses: actions/attest-build-provenance@v3
+        with:
+          subject-path: ${{ steps.apk.outputs.apk }}
+      # gh makes the release as a draft, uploads both files, then publishes it:
+      # the order an immutable release needs (nothing can be added afterwards).
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APK: ${{ steps.apk.outputs.apk }}
+          CERT: ${{ steps.apk.outputs.cert }}
+        run: |
+          bash mobile/tool/release_notes.sh notes "$GITHUB_REF_NAME" "$APK" "$CERT" > notes.md
+          gh release create "$GITHUB_REF_NAME" "$APK" "$APK.sha256" \
+            --verify-tag \
+            --title "MeetReady for Android ${GITHUB_REF_NAME#mobile-v}" \
+            --notes-file notes.md \
+            --latest

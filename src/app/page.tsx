@@ -5,7 +5,7 @@ import { PageTransition } from "@/components/motion";
 import { SiteFooter } from "@/components/site/site-footer";
 import { Button } from "@/components/ui/button";
 import { appHost, env } from "@/lib/env";
-import { REPO_URL } from "@/lib/site";
+import { ANDROID_RELEASE_URL, REPO_URL } from "@/lib/site";
 import { GuestPreview } from "./_landing/guest-preview";
 import { HeroBands } from "./_landing/hero-bands";
 
@@ -175,7 +175,21 @@ export default function Home() {
                       className="text-muted-foreground size-5 shrink-0 transition-transform group-open:rotate-180"
                     />
                   </summary>
-                  <p className="text-muted-foreground max-w-[64ch] pb-5 leading-relaxed">{item.a}</p>
+                  <p className="text-muted-foreground max-w-[64ch] pb-5 leading-relaxed">
+                    {item.a}
+                    {item.link && (
+                      <>
+                        {" "}
+                        <a
+                          href={item.link.href}
+                          className="text-foreground font-medium underline underline-offset-4"
+                        >
+                          {item.link.label}
+                        </a>
+                        .
+                      </>
+                    )}
+                  </p>
                 </details>
               ))}
             </div>
@@ -230,7 +244,9 @@ function Section({
   );
 }
 
-function FeatureList({ heading, items }: { heading: string; items: { title: string; body: string }[] }) {
+type Feature = { title: string; body: string; link?: { href: string; label: string } };
+
+function FeatureList({ heading, items }: { heading: string; items: Feature[] }) {
   return (
     <div>
       <h3 className="text-xl font-semibold">{heading}</h3>
@@ -241,6 +257,14 @@ function FeatureList({ heading, items }: { heading: string; items: { title: stri
             <div>
               <p className="font-medium">{item.title}</p>
               <p className="text-muted-foreground text-sm leading-relaxed">{item.body}</p>
+              {item.link && (
+                <a
+                  href={item.link.href}
+                  className="mt-1.5 inline-block text-sm font-medium underline underline-offset-4"
+                >
+                  {item.link.label}
+                </a>
+              )}
             </div>
           </li>
         ))}
@@ -264,7 +288,7 @@ const STEPS = [
   },
 ];
 
-const FOR_HOSTS = [
+const FOR_HOSTS: Feature[] = [
   {
     title: "Hours set once, in your timezone",
     body: "A weekly schedule with several ranges a day, plus date overrides for holidays and one-off hours.",
@@ -296,6 +320,7 @@ const FOR_HOSTS = [
   {
     title: "MeetReady on your phone",
     body: "An Android app for hosts: your week on your own clock, each guest's answers and brief, join, cancel or mark a no-show, and a notification when someone books, moves or cancels.",
+    link: { href: ANDROID_RELEASE_URL, label: "Get the Android app" },
   },
 ];
 
@@ -381,11 +406,11 @@ const ENGINEERING = [
   },
   {
     title: "Tested where it matters",
-    body: "800+ unit tests and 50+ browser tests run in CI. The browser tests use the production build and real Postgres, with fake Google and Groq servers; evals check the AI on the real model.",
+    body: "950+ unit tests, 60 browser tests and 50+ tests of the Android app run in CI. The browser tests use the production build and real Postgres, with fake Google and Groq servers; evals check the AI on the real model.",
   },
 ];
 
-const FAQ = [
+const FAQ: { q: string; a: string; link?: { href: string; label: string } }[] = [
   {
     q: "Do my guests need an account?",
     a: "No. Guests open your link, pick a time and enter their name and email. Only hosts sign in, with Google.",
@@ -420,7 +445,8 @@ const FAQ = [
   },
   {
     q: "Is there a phone app?",
-    a: "For hosts, on Android. It signs in through your browser with MeetReady's own consent page, shows your bookings on your MeetReady clock, and lets you join, cancel or mark a no-show. Notifications say the meeting, the guest's name and the time; their notes and answers stay in the app. Disconnect it on your dashboard and it stops at once, notifications included.",
+    a: "For hosts, on Android. It signs in through your browser with MeetReady's own consent page, shows your bookings on your MeetReady clock, and lets you join, cancel or mark a no-show. Notifications say the meeting, the guest's name and the time; their notes and answers stay in the app. Disconnect it on your dashboard and it stops at once, notifications included. It isn't on Google Play yet: each release on GitHub has the app, how to install it and how to check the download.",
+    link: { href: ANDROID_RELEASE_URL, label: "Get the Android app" },
   },
   {
     q: "Can my team use it?",

@@ -912,6 +912,58 @@ isn't set (step 3; redeploy after setting it). `{ sent: 0 }` with no devices = s
 missing; `SENDER_ID_MISMATCH` means the key is from another Firebase project than `google-services.json`. Phone
 side: Settings → Apps → MeetReady → Notifications must be on, and battery saver can delay notifications by minutes.
 
+## 28. Releasing the Android app, added on Day 37
+
+A tag `mobile-vX.Y.Z` publishes the signed APK as a GitHub Release (`.github/workflows/mobile.yml`, job
+`release`). One setting first, then the tag. About 25 minutes, most of it waiting for the build.
+
+1. **Immutable releases** (once): GitHub → the repo → **Settings → General** → scroll to **Releases** → tick
+   **Enable release immutability**. From then on a published release's files can't be changed or added to, its tag
+   can't be moved or deleted, and GitHub signs a release attestation. It covers releases published after it's on,
+   so do it before the first tag. **Why:** a download page people install from must not be swappable later, by
+   anyone who gets push access or by a mistake of ours.
+2. **Nothing else to set:** the job asks for `contents: write`, `id-token: write` and `attestations: write` itself,
+   and uses the same signing secrets as every CI APK (Day 35). Attestations are free on public repositories.
+3. **The screenshots, before the commit** (the README points at them, so committing them together means it never
+   shows a broken image): `docs/day-37.md`, "Taking the screenshots". Any installed build of the app works.
+4. **Push Day 37** with the four `docs/images/app-*` files and wait for **CI** and **Mobile** to go green. Mobile
+   builds an APK on `main` too (`pubspec.yaml` changed): version 1.0.0, but not a release.
+5. **Tag the green commit and push the tag** (PowerShell, in the repo):
+   ```powershell
+   git checkout main; git pull
+   git tag -a mobile-v1.0.0 -m "MeetReady for Android 1.0.0"
+   git push origin mobile-v1.0.0
+   ```
+   An annotated tag (`-a`) records who tagged and when. Push only the tag: `git push --tags` would push every
+   local tag.
+6. **Watch it:** Actions → **Mobile** → the run named after the tag: `check` (it first checks the tag against
+   `pubspec.yaml` and `mobile/CHANGELOG.md`: a mismatch fails here within seconds) → `apk` → `release`.
+7. **The release page:** <https://github.com/SakifAzwad/MeetReady-V2/releases/latest>. Title **MeetReady for
+   Android 1.0.0**, the changelog, install notes, two files (`meetready-1.0.0.apk` and its `.sha256`), and the
+   **Latest** and **Immutable** labels.
+8. **Check it the way a stranger would** (needs the GitHub CLI: `winget install GitHub.cli`, then `gh auth login`):
+   ```powershell
+   gh release download mobile-v1.0.0 -R SakifAzwad/MeetReady-V2 -D $HOME\Downloads\mr
+   cd $HOME\Downloads\mr
+   (Get-FileHash meetready-1.0.0.apk).Hash          # = the SHA-256 in the notes (Get-FileHash prints capitals)
+   gh attestation verify meetready-1.0.0.apk -R SakifAzwad/MeetReady-V2
+   gh release verify-asset mobile-v1.0.0 meetready-1.0.0.apk -R SakifAzwad/MeetReady-V2
+   ```
+   `attestation verify` says which workflow and commit built it; `verify-asset` that it's the file published.
+   The certificate fingerprint in the notes must match your upload key's:
+   `keytool -list -v -keystore $HOME\meetready-upload.jks -alias upload` → **SHA256**.
+9. **Install it on the phone from the release page,** in the phone's browser. It installs over the CI build (same
+   key, higher version code) and keeps you signed in. Settings → Apps → MeetReady shows version **1.0.0**.
+10. **The landing page:** <https://meetreadyv2.vercel.app> → **Get the Android app** (under "MeetReady on your
+    phone", and in the FAQ) opens the release. The smoke test after each deploy checks the link.
+
+**The next release:** change `version:` in `mobile/pubspec.yaml` (1.0.1 for fixes, 1.1.0 for features), add a
+`## 1.0.1` section at the top of `mobile/CHANGELOG.md`, push, wait for green, then steps 5–9 with the new tag.
+
+**If the tag was wrong:** before a release is published (the run failed), delete the tag and tag again:
+`git push --delete origin mobile-v1.0.0` and `git tag -d mobile-v1.0.0`. After it's published, an immutable
+release's tag can't be deleted or reused: fix it in the next version instead.
+
 ## Afterwards: how a change ships
 
 1. Push a branch → CI runs (unit + E2E) → Vercel builds a **preview** on its own database branch → try it.

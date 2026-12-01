@@ -5,10 +5,8 @@ One list for everything deferred or decided against, so nothing from the reviews
 
 ## Next, in order
 
-1. **Day 37 (the showcase day) is built:** releases from a tag `mobile-vX.Y.Z`, the README's "Mobile app" section
-   and the landing page's link. Sakif's part: turn on immutable releases, take the phone screenshots
-   (`mobile/tool/shots.ps1`), push the tag `mobile-v1.0.0` and check the release (runbook step 28). Then pick from
-   the table below.
+1. **Day 37 is done:** MeetReady for Android 1.0.0 is released on GitHub (2 Dec 2026), the app is in the README and
+   on the landing page. Next: pick from the table below.
 2. **The Flutter host app (decided 30 Nov 2026; Sakif is applying for a job that asks for Flutter).** A companion
    app for HOSTS (not guests) in `mobile/` in this repo, Android only for now (he develops on Windows), Dart kept
    iOS-ready. Numbered like every other day (Sakif's call):

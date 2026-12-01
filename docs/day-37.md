@@ -165,6 +165,12 @@ docs/images/app-*.png, app-notification.gif   (from shots.ps1, on the laptop)
 
 ## 3. First run (written blind)
 
+**How it went:** the screenshots needed a second take: the first showed Flutter's template icon and the title
+"intro" (story 8), and the GIF was cut before the tap (fixed by trimming the same recording with `-ConvertOnly`).
+Samsung ignored demo mode, as expected, so the shots show the real status bar. The first `mobile-v1.0.0` run failed
+in `release` on the certificate check (story 9); after the fix and a new tag, **MeetReady for Android 1.0.0** was
+published on 2 Dec 2026.
+
 The workflow can't run outside GitHub, and Flutter and the phone are on the laptop. What ran here: the guard and
 notes script against the real `pubspec.yaml` and `CHANGELOG.md` (and broken copies), `actionlint` with shellcheck,
 the PowerShell script under PowerShell 7 against a fake `adb` (Windows PowerShell 5.1 should behave the same: no

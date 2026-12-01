@@ -370,10 +370,9 @@ change }`. Env `FCM_SERVICE_ACCOUNT` (base64 JSON key of the `meetready-push` se
 
 ## Next (from `docs/backlog.md`)
 
-1. **Day 37 is built, not yet released.** Sakif: push it, turn on immutable releases, take the screenshots
-   (`mobile/tool/shots.ps1`, day-37.md "Taking the screenshots"), then tag `mobile-v1.0.0` and check the release
-   (runbook step 28). The release job has never run: if it fails, start from its log (day-37.md "First run").
-   Add first-run stories to day-37.md.
+1. **Day 37 is done: MeetReady for Android 1.0.0 is released** (2 Dec 2026, immutable, from the tag
+   `mobile-v1.0.0`), with the app's own icon and the README screenshots. The first release run failed on the
+   certificate check (story 9) and passed after the fix. Next release: `mobile/README.md`, "Releasing".
 2. **Then pick from the backlog.** Days are numbered as usual, not A/B/C (Sakif's call). Propose the plan with open
    questions first. Flutter runs on Sakif's Windows laptop (his Samsung phone, Android 16); code against his
    `pubspec.lock`, and ask for any file you'd otherwise guess. Before 2027: Android developer registration (backlog).

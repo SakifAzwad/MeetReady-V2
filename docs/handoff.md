@@ -1,7 +1,7 @@
-# Handoff: starting a new chat (after Day 33)
+# Handoff: starting a new chat (after Day 34)
 
-Read this first in a new chat. It replaces the long Days 1–33 conversations. Details live in `docs/day-01.md` …
-`docs/day-33.md`; the plan lives in `docs/backlog.md`.
+Read this first in a new chat. It replaces the long Days 1–34 conversations. Details live in `docs/day-01.md` …
+`docs/day-34.md`; the plan lives in `docs/backlog.md`.
 
 ## Where things stand
 
@@ -288,8 +288,21 @@ Read this first in a new chat. It replaces the long Days 1–33 conversations. D
     Zod registries (`responseSchemas` as output, `requestSchemas` as input), strips `$id`/`$schema`/regex next to
     `format`, and drops `additionalProperties: false` from responses. Dashboard card is "Connected apps" (app shown
     "(on your phone)"; `clientIdentity().firstParty`); consent page says "MeetReady's own app, for your phone".
+  - Flutter host app (Day 34): `mobile/` (Android; package/applicationId `io.github.sakifazwad.meetready`,
+    minSdk 24). Flutter 3.50.1 / Dart 3.14; Material is `package:material_ui` (out of the SDK since 3.47). Riverpod
+    3 with hand-written providers, go_router (ONE `redirect` on `authProvider`, bridged by a `ValueNotifier`), dio,
+    freezed 4 + json_serializable (generated files NOT committed; `pubspec.lock` IS; CI `--enforce-lockfile`).
+    `AppConfig`: `API_BASE` dart-define, default production; local = `adb reverse tcp:3000 tcp:3000`. Sign-in:
+    `flutter_appauth` `authorize()` only (system browser, PKCE, explicit endpoints, `resource`), then `OAuthApi`
+    (dio) does exchange/refresh/revoke with `client_id` + `resource` on each. `TokenManager`: one secure-storage
+    entry, refresh 60 s early, single-flight `refresh()`, 4xx → wipe + `sessionEnded`, network error → keep.
+    `AuthInterceptor`: 401 → reuse a newer token or refresh → retry ONCE (`extra['meetready.retried']`); a failed
+    refresh passes the refresh's error (offline), not the 401. Sign-out wipes then revokes unawaited. Agenda on the
+    host's clock (`HostClock`, `timezone` package, `Day` record, `startOf` from the date: DST-safe), one
+    `GET /bookings` per Monday-start week, pull to refresh, refetch on resume. Riverpod auto-retry off. Backups
+    off (`allowBackup=false` + `data_extraction_rules.xml`). Booking tap → placeholder (Day 35).
 - **Numbers:** 931 unit tests (+ 14 race tests on real Postgres) + 60 E2E tests + 6 smoke tests + 16 evals (16/16 on
-  Groq, Sakif, after Day 32); typecheck, lint, format, `drizzle-kit check` and build all green. 18 migrations
+  Groq, Sakif, after Day 32) + 17 Flutter tests (Day 34); typecheck, lint, format, `drizzle-kit check` and build all green. 18 migrations
   (0000–0017).
 - **Live:** <https://meetreadyv2.vercel.app> (Vercel project `meetreadyv2`), demo booking page
   `/sakifazwad18/intro`. Neon project `meetready`, AWS US East 1, Postgres 18; a branch per preview. Set up with
@@ -299,13 +312,13 @@ Read this first in a new chat. It replaces the long Days 1–33 conversations. D
 
 ## Next (from `docs/backlog.md`)
 
-1. **Sakif:** push the Day 33 follow-up (the booking page skips an empty month; story 6) and check CI is green, then
-   runbook step 26 if not done. Set up Flutter on Windows (`docs/day-33.md` section 2) and send the output of
-   `flutter doctor -v` and `flutter --version`.
-2. **Next: Day 34, the Flutter app's skeleton, sign-in and agenda** (then Day 35 details/actions/CI, Day 36 push,
-   optional). Days are numbered as usual, not A/B/C (Sakif's call). Plan and decisions: `docs/backlog.md` → "Next,
-   in order". Propose the plan with open questions first. Flutter can't run in Claude's workspace (no SDK or
-   pub.dev downloads): Sakif runs it on Windows (Pixel 6 Pro); pin versions from his `flutter --version`.
+1. **Sakif:** push Day 34 and check both workflows (`CI`, `Mobile`) are green. The Dart was written without a
+   compiler (Claude's workspace has no Flutter): `docs/day-34.md` section 3 lists the calls to check first if
+   `flutter analyze` complains.
+2. **Next: Day 35**, booking details, cancel and no-show (driven by the booking's `actions`), and the APK as a CI
+   artifact (then Day 36 push notifications, optional). Days are numbered as usual, not A/B/C (Sakif's call).
+   Propose the plan with open questions first. Flutter runs on Sakif's Windows laptop (his Samsung phone,
+   Android 16); code against his `pubspec.lock`, and ask for any file you'd otherwise guess.
 3. Email: Resend's test sender only reaches Sakif's own address until he buys a domain (planned).
 
 ## How Sakif works
@@ -314,8 +327,9 @@ Read this first in a new chat. It replaces the long Days 1–33 conversations. D
   not just the code.
 - **Every `docs/day-NN.md`** ends with a **Stories** section: problem → what I did → lesson. Also save it to the
   project as `claude/meetready-v2-day-NN.md`, and add a README link.
-- **Delivery:** a zip of changed files, plus steps (unzip, any `npm install` or migration), a commit message and
-  study points.
+- **Delivery:** a zip of changed files, plus steps (unzip, any `npm install` or migration), a commit message (NO
+  Claude attribution, no Co-Authored-By) and study points. Flutter steps in PowerShell; his repo path has a space
+  (`D:\MeetReady V2\…`), so quote it.
 - **He reviews before moving on.** Suggestions are discussed ("opinions first") before building. Deferred ideas go
   in `docs/backlog.md`.
 - **Usage is limited.** Keep checks light on non-UI days: unit tests plus one browser run. No videos unless the
@@ -343,6 +357,8 @@ Read this first in a new chat. It replaces the long Days 1–33 conversations. D
   - Vercel AI SDK v7 + Groq (free plan) for AI: `src/server/ai/` (provider chosen only in `index.ts`).
   - MCP (Day 21): `@modelcontextprotocol/server` v2 (`@modelcontextprotocol/client` in E2E only); OAuth from Better
     Auth's `@better-auth/mcp` + `@better-auth/cimd` (all `@better-auth/*` at the same version as `better-auth`).
+  - Flutter 3.50.1 in `mobile/` (Day 34): Riverpod 3, go_router 18, dio 5, flutter_appauth 13,
+    flutter_secure_storage 11, freezed 4, timezone. Commands in `mobile/README.md`; CI `.github/workflows/mobile.yml`.
 - **Commands:** `npm test` (PGlite; set `TEST_DATABASE_URL` to also run the race tests on real Postgres),
   `npm run test:e2e` (Playwright; needs Postgres on :5432, wipes `meetready_e2e`; `E2E_SKIP_BUILD=1`,
   `E2E_BROWSER_CHANNEL=chrome`),

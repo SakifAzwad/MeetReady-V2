@@ -1,0 +1,27 @@
+# Day 34: the Flutter team's recommended lints, plus a few that catch real bugs.
+include: package:flutter_lints/flutter.yaml
+
+formatter:
+  # The web's prettier printWidth is 110; 100 keeps Dart close without
+  # fighting the formatter's own style.
+  page_width: 100
+
+analyzer:
+  exclude:
+    # Written by build_runner (freezed, json_serializable): not ours to lint.
+    - "**/*.g.dart"
+    - "**/*.freezed.dart"
+    - build/**
+    - android/**
+  errors:
+    # json_serializable's @JsonKey on freezed constructor params is correct
+    # but trips this check.
+    invalid_annotation_target: ignore
+  language:
+    strict-casts: true
+
+linter:
+  rules:
+    - always_declare_return_types
+    - unawaited_futures
+    - prefer_single_quotes

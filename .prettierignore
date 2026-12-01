@@ -13,3 +13,6 @@ e2e/harness/
 test-results/
 playwright-report/
 blob-report/
+
+# Flutter app: formatted by `dart format` (.github/workflows/mobile.yml)
+mobile/

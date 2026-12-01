@@ -1,0 +1,38 @@
+name: Mobile
+
+# Day 34: the Flutter app's checks. Only when mobile/ (or this file) changes,
+# so a web-only push doesn't spend minutes installing Flutter.
+on:
+  pull_request:
+    paths: ["mobile/**", ".github/workflows/mobile.yml"]
+  push:
+    branches: [main]
+    paths: ["mobile/**", ".github/workflows/mobile.yml"]
+
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v6
+      - uses: subosito/flutter-action@v2
+        with:
+          # The version on the laptop (flutter --version): same analyzer, same formatter.
+          flutter-version: 3.50.1
+          channel: stable
+          cache: true
+      # --enforce-lockfile: fail instead of quietly resolving other versions
+      # than the ones committed in pubspec.lock.
+      - run: flutter pub get --enforce-lockfile
+      # The .freezed.dart / .g.dart files aren't committed: make them here.
+      - run: dart run build_runner build --delete-conflicting-outputs
+      - run: dart format --output=none --set-exit-if-changed lib test
+      - run: flutter analyze
+      - run: flutter test

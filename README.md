@@ -282,6 +282,10 @@ Each day of the build has its own write-up with the decisions, the reasons and t
   OAuth server as a second resource (an MCP token is refused, and the other way round), the app as a public PKCE
   client registered by a migration, RFC 9457 errors, Disconnect that works on unrevocable JWTs, and an OpenAPI
   document generated from the Zod schemas. For client authors: [docs/api.md](docs/api.md).
+- [Day 34: The Flutter host app: sign-in and agenda](docs/day-34.md): Flutter, part 2. `mobile/` signs in through
+  the system browser with PKCE, keeps tokens in the Android Keystore-backed secure storage, refreshes ONE at a time
+  (rotating refresh tokens work once), tells offline from signed out, and shows the week on the host's own clock
+  (DST-safe). 17 Dart tests and a CI workflow for `mobile/`.
 - [Deploying](docs/deploy.md): the runbook for Vercel + Neon (branch per preview), Google, Resend and GitHub.
 - [Backlog](docs/backlog.md): everything not built yet, with the reason and when it fits.
 - [Handoff](docs/handoff.md): one-page summary of the state, conventions and gotchas, for picking the work up fresh.

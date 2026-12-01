@@ -1,31 +1,29 @@
 # Backlog: what's not built yet, and why
 
 One list for everything deferred or decided against, so nothing from the reviews gets lost. Each item says
-**why it's waiting** and **when** it fits. Updated as days are delivered (last: Day 33).
+**why it's waiting** and **when** it fits. Updated as days are delivered (last: Day 34).
 
 ## Next, in order
 
-1. **Push Day 33** (the REST API; migration 0017), then runbook step 26.
+1. **Push Day 34** (the Flutter app in `mobile/`) and check both workflows are green.
 2. **The Flutter host app (decided 30 Nov 2026; Sakif is applying for a job that asks for Flutter).** A companion
    app for HOSTS (not guests) in `mobile/` in this repo, Android only for now (he develops on Windows), Dart kept
    iOS-ready. Numbered like every other day (Sakif's call):
    - **Day 33, backend (done):** `/api/v1` with an OpenAPI document, on the existing OAuth server as a second
      resource (`urn:meetready:api`), the app registered as the public client `meetready-mobile` (migration 0017),
      a Bruno collection. Guide: `docs/api.md`.
-   - **Before Day 34, Sakif:** set up Flutter on Windows (day-33.md section 2) and send `flutter doctor -v` and
-     `flutter --version`.
-   - **Day 34, Flutter:** skeleton (Riverpod, go_router, dio, freezed + json_serializable, models written by hand,
-     Sakif's pick), sign-in with `flutter_appauth` (system browser, PKCE, `resource=urn:meetready:api` on the
-     authorize, token and refresh requests), tokens in `flutter_secure_storage` with ONE refresh at a time (refresh
-     tokens rotate and work once), today/week agenda on the host's clock. Local dev:
-     `adb reverse tcp:3000 tcp:3000`.
+   - **Day 34, Flutter (done):** `mobile/` with Riverpod 3, go_router, dio, freezed + json_serializable; sign-in
+     with `flutter_appauth` (system browser, PKCE) and the token calls in Dart; secure storage; ONE refresh at a
+     time; the week agenda on the host's clock; the `mobile.yml` workflow (format, analyze, test). See
+     `docs/day-34.md`.
    - **Day 35, Flutter:** meeting details (guest, answers, AI brief labelled as AI, Meet link), cancel and no-show
-     driven by the booking's `actions`, error and offline states (switch on the problem `code`), unit and widget
-     tests, a GitHub Actions job (paths filter on `mobile/`) running `flutter analyze` + `flutter test` and building
-     the APK as an artifact.
+     driven by the booking's `actions`, their tests, and the APK built as a CI artifact (debug-signed; a release
+     key and Play come later).
    - **Day 36 (optional):** push notifications for new bookings (Firebase Cloud Messaging, sent from the jobs).
+   - **Later, mobile:** bundle the web's fonts as TTF (the repo has only woff2); App Links (https redirect) on the
+     domain day; iOS (the Dart is iOS-ready; needs a Mac to build); an offline copy of the agenda.
    - **Constraint:** Claude's cloud workspace can't download Flutter or pub.dev packages, so Flutter code is run first
-     on Sakif's laptop (Windows, Android Studio, emulator or his Pixel 6 Pro); CI runs it after that. Each day doc
+     on Sakif's laptop (Windows, Flutter 3.50.1, his Samsung phone on Android 16); CI runs it after that. Each day doc
      explains the Flutter side (widgets, state, async, navigation) as carefully as the backend.
 3. **Then pick from the list below.** The domain day waits until a domain is bought.
 
@@ -50,7 +48,8 @@ and team meetings on every host's Bookings page, week view, Insights, assistant 
 round-robin team event types: any host's free times, one host per booking, fewest recent bookings first, fair
 under concurrency (Day 31); the booking assistant on team pages, searching the team's own free times, with its own
 budget per team (Day 32); a versioned REST API for the mobile app on the same OAuth server, its tokens bound to their
-own resource, with an OpenAPI document generated from the Zod schemas (Day 33).
+own resource, with an OpenAPI document generated from the Zod schemas (Day 33); the Flutter host app's sign-in
+(system browser, PKCE, one refresh at a time) and week agenda on the host's clock (Day 34).
 
 ## Ideas from reviews, deferred
 

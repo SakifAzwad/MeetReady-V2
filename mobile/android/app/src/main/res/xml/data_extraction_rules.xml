@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Day 34: keep the session out of backups and phone-to-phone transfers
+  (Android 12+; android:allowBackup="false" covers older versions).
+  The tokens are encrypted with a key that lives in THIS phone's Keystore and
+  never leaves it. A restored copy on another phone can't be decrypted, so it
+  would only be garbage to trip over. Signing in once on the new phone is right.
+-->
+<data-extraction-rules>
+  <cloud-backup>
+    <exclude domain="sharedpref" path="." />
+  </cloud-backup>
+  <device-transfer>
+    <exclude domain="sharedpref" path="." />
+  </device-transfer>
+</data-extraction-rules>

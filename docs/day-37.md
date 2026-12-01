@@ -335,3 +335,19 @@ to "Intro call" on the dashboard (the link keeps the slug `intro`), and retook t
 
 **Lesson:** a screenshot is a review: it shows what the people who'll see the app will see, including template
 leftovers you stopped noticing. Look at it before shipping, especially when shipping can't be undone.
+
+### 9. "apksigner found no signer" on a signed APK
+
+**Problem:** the first `mobile-v1.0.0` run passed `check` and `apk`, then failed in `release` at "Check the APK":
+`apksigner found no signer`. But `aapt2` had just read the APK (`versionCode='11' versionName='1.0.0'`) and
+`apksigner` exited 0, so the APK was signed. The step searched apksigner's output for one exact line, `Signer #1
+certificate SHA-256 digest:`, and the runner's build-tools 37 didn't print it that way. The step also hid the
+output it was parsing, so the log couldn't show what came back.
+
+**What I did:** match only the end of the line (`certificate SHA-256 digest:`), which every format has, take the
+first match, and print apksigner's full output in the log. Then deleted the tag (nothing had been published, so it
+wasn't protected yet), pushed the fix, and tagged again.
+
+**Lesson:** don't parse a tool's human-readable output by its exact wording, and when you must, log what you parsed.
+"Not found" with no evidence turns a one-minute fix into guesswork. The guard did its job: it stopped before
+publishing, and that's why the tag could still be moved.

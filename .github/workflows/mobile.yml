@@ -154,8 +154,13 @@ jobs:
             *"versionCode='$GITHUB_RUN_NUMBER'"*"versionName='$version'"*) ;;
             *) echo "::error::The APK isn't version $version ($GITHUB_RUN_NUMBER)."; exit 1 ;;
           esac
-          digest=$("$tools/apksigner" verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
-          if [ -z "$digest" ]; then echo "::error::apksigner found no signer."; exit 1; fi
+          # The wording of the digest line changes between build-tools versions ("Signer #1 certificate
+          # SHA-256 digest:", "Signer (minSdkVersion=…) certificate SHA-256 digest:"): match its end only,
+          # and print the whole output so a mismatch is visible in the log (Day 37 story 9).
+          certs=$("$tools/apksigner" verify --print-certs "$apk")
+          echo "$certs"
+          digest=$(echo "$certs" | sed -n 's/^.*certificate SHA-256 digest: *//p' | head -1)
+          if [ -z "$digest" ]; then echo "::error::No certificate SHA-256 digest in apksigner's output (above)."; exit 1; fi
           cert=$(echo "$digest" | tr a-f A-F | sed 's/../&:/g; s/:$//')
           (cd dist && sha256sum "meetready-$version.apk" > "meetready-$version.apk.sha256")
           echo "apk=$apk" >> "$GITHUB_OUTPUT"

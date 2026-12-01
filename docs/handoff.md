@@ -546,6 +546,9 @@ Read this first in a new chat. It replaces the long Days 1–34 conversations. D
   Chrome's "open this app?" prompt and stops taking clicks. Do the consent in its own tab (`context().newPage()`),
   read the code from the consent POST's JSON, and close the tab. A deterministic failure isn't a race: find what
   differs before writing a retry.
+- **Handing off to an app from a page (Day 34 story 7):** Chrome on Android opens another app only from a tap, not
+  from a script after a `fetch`. The consent page shows "Open the MeetReady app" (a plain link) whenever the
+  redirect isn't http(s); don't remove it because desktop Chrome or the E2E seems fine without it.
 - **`EventInfo.team` routes the widget's requests** (`ownerOf` → `/api/slots?team=…`) as well as naming the host:
   never drop it to change wording. A one-host team meeting (round-robin) keeps `team` and is named by its host
   (`bookingEventInfo`, `shortName`). "Has co-hosts" is `coHosts.length > 0`, not `team !== null` (Day 31 story 6).

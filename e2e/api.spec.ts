@@ -78,8 +78,12 @@ test("the mobile app signs in, reads the agenda, cancels a meeting, and stops wh
   );
   await signIn.getByRole("button", { name: "Allow MeetReady app" }).click();
   const answer = (await (await consented).json()) as { url?: string; redirect_uri?: string };
+  const appUrl = answer.url ?? answer.redirect_uri ?? "";
+  // Chrome on Android won't hand a page to an app from script after a fetch;
+  // a tap on this link always does (Day 34 story 7).
+  await expect(signIn.getByRole("link", { name: "Open the MeetReady app" })).toHaveAttribute("href", appUrl);
   await signIn.close(); // the app takes over from here
-  const back = new URL(answer.url ?? answer.redirect_uri ?? "");
+  const back = new URL(appUrl);
   expect(`${back.protocol}${back.pathname}`).toBe(REDIRECT);
   expect(back.searchParams.get("state")).toBe("app-state");
 

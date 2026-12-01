@@ -252,3 +252,22 @@ Riverpod marks `refresh` with `@useResult`, because it's meant for "refetch and 
 still stops when the new week arrives. Riverpod's docs suggest this pair when you don't need the value.
 
 **Lesson:** an analyzer warning on a library call is often the library's author telling you which method you meant.
+
+### 7. Stuck on "Connecting…" on the phone
+
+**Problem:** the first real sign-in on Sakif's phone stopped on the consent page: Allow was tapped, the button said
+"Connecting…", and nothing else happened. The E2E test had passed, because it reads the code from the consent
+answer and never follows the redirect (Day 33 story 2).
+
+**What I did:** traced what the page does after Allow. The consent page sends the answer with `fetch`, and Better
+Auth's client then sets `window.location.href` to the redirect: here the app's address,
+`io.github.sakifazwad.meetready:/oauth/callback?code=…`. Chrome on Android only hands a page over to another app
+when the navigation comes from a tap; a script that runs after a network request has no tap behind it any more, so
+Chrome drops the navigation without a word. For an assistant (an https redirect) that's fine, which is why the
+MCP flow never showed it. The fix is on the web side: when the redirect isn't http(s), the consent page also shows
+**Open the MeetReady app**, a plain link to the same address. Tapping it is a fresh tap, so Chrome opens the app,
+and AppAuth gets the code. The E2E now checks the link and its address.
+
+**Lesson:** an end-to-end test that stops one step short of the real hand-off can't catch a failure in that
+hand-off. Browsers treat "a person did this" and "a script did this" differently for anything that leaves the
+page (popups, other apps, downloads): when the last step crosses that line, give the person something to tap.

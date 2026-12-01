@@ -114,7 +114,10 @@ test("round-robin: anyone's free times, one host per booking, shared in turn", a
   await gracePage.getByRole("link", { name: /^Move the meeting with/ }).click();
   await expect(gracePage.getByRole("heading", { name: "Move a meeting", level: 1 })).toBeVisible();
   await expect(gracePage.getByText(/other hosts/)).toHaveCount(0);
-  await openRoomyDay(gracePage);
+  // A WHOLE day of Grace's (9–5 London = 16 half-hour starts), not "4 or more". Her day is 3–11 PM in Dhaka, and
+  // after 8 PM the page folds times away as night. Between 6:00 and 6:30 PM Dhaka (the hour's notice), today
+  // still has 6 of her times but only ONE in daytime (7:30 PM), and nth(1) waited forever (Day 36 story 9).
+  await openRoomyDay(gracePage, 16);
   const offered = await timeButtons(gracePage).allInnerTexts();
   expect(offered).not.toContainEqual(expect.stringMatching(/^9:00 AM/)); // Sakif's hours, not hers
   await timeButtons(gracePage).nth(1).click();

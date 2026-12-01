@@ -306,3 +306,23 @@ each one waits for auth before reading the controller (`launched()`), so they se
 
 **Lesson:** in Riverpod 3, `read` is a snapshot, not a subscription. A test of a provider that depends on another
 async provider has to keep it listened, as the app does, or it tests a lifecycle the app never has.
+
+### 9. CI failed at 6:25 PM: the fourth clock-dependent test
+
+**Problem:** the push of Day 36 went red in `e2e`, in `round-robin.spec.ts`, which Day 36 didn't touch: on Grace's
+Move page, `timeButtons(gracePage).nth(1)` waited for a second time that never appeared. CI ran at 18:25 Dhaka. My
+rerun at 18:31 passed.
+
+**What I did:** worked out the window instead of retrying. Grace works 9–5 London, which is 3–11 PM on the guest's
+Dhaka clock, and the page folds times after 8 PM away as night, unless NONE are in daytime. `openRoomyDay(page)` took
+the first day with 4 times. With the hour's notice, between 18:00 and 18:30 Dhaka today still has 6 of Grace's times
+but only one in daytime (7:30 PM): one visible button. Before 18:00 there are two or more; after 18:30 there are none
+in daytime, so nothing is folded. That's why 18:31 passed. To prove it, I ran a copy of the test with Grace's page on
+India time (UTC+5:30, where it was then 18:02): same error, same line. The fix asks for a whole day of Grace's
+(`openRoomyDay(gracePage, 16)`: 9–5 is 16 half-hour starts), which today never is once her day has begun. Both the
+real test and the India-time copy pass.
+
+**Lesson:** fourth story of this kind (Day 31 story 5, Day 33 story 1, Day 34 story 8). A day picked by "at least N
+times" says nothing about how many are VISIBLE: folding, notice and timezones all cut it down. A test that clicks
+the nth time asks for a whole day. And a failure that depends on the hour can be reproduced at any hour by moving the
+test's timezone instead of waiting for the clock.

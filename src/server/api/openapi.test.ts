@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, relative, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 import { openApiDocument } from "./openapi";
 
@@ -26,7 +26,11 @@ function routeFiles(dir: string): string[] {
 /** "bookings/[id]/cancel/route.ts" → "/bookings/{id}/cancel", with the HTTP methods it exports. */
 const routes = routeFiles(ROOT)
   .map((file) => ({
-    path: `/${relative(ROOT, file).replace(/\/?route\.ts$/, "")}`.replace(/\[(\w+)\]/g, "{$1}"),
+    // Day 36 story 6: on Windows `relative` uses "\\": URL paths always use "/".
+    path: `/${relative(ROOT, file)
+      .split(sep)
+      .join("/")
+      .replace(/\/?route\.ts$/, "")}`.replace(/\[(\w+)\]/g, "{$1}"),
     methods: [
       ...readFileSync(file, "utf8").matchAll(
         /export (?:const|function|async function) (GET|POST|PUT|PATCH|DELETE)\b/g,

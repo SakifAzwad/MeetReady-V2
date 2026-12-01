@@ -1,7 +1,7 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { chooseTime, fillDetails, guestEmail } from "./support/booking";
 import { BASE_URL } from "./support/config";
-import { expect, randomIp, test, waitForEmails } from "./fixtures";
+import { expect, fakeFcm, randomIp, test, waitForEmails } from "./fixtures";
 
 /*
  * Day 33: the REST API the way the mobile app will use it, against the
@@ -10,6 +10,10 @@ import { expect, randomIp, test, waitForEmails } from "./fixtures";
  * the token. A cancel through the API runs the same background job as the
  * dashboard's (the guest is emailed). Disconnect on the dashboard stops the
  * app at once.
+ *
+ * Day 36: the phone registers for push notifications; a guest's booking
+ * reaches it (through the fake FCM) with nothing the guest wrote; the host's
+ * own cancel from the app doesn't; Disconnect deletes the phone.
  *
  * The app's redirect is a private-use scheme (io.github.sakifazwad.meetready:)
  * that a browser can't open; the code is read from the consent answer instead,
@@ -40,10 +44,11 @@ const call = (token: string, path: string, init: RequestInit = {}) =>
     headers: { Authorization: `Bearer ${token}`, "x-forwarded-for": randomIp(), ...init.headers },
   });
 
-test("the mobile app signs in, reads the agenda, cancels a meeting, and stops when disconnected", async ({
+test("the mobile app signs in, reads the agenda, gets notified, cancels a meeting, and stops when disconnected", async ({
   host,
   hostPage,
   newGuest,
+  db,
 }) => {
   // A booking to find: a guest books on the public page.
   const guest = await newGuest();
@@ -118,6 +123,35 @@ test("the mobile app signs in, reads the agenda, cancels a meeting, and stops wh
   expect(anonymous.headers.get("www-authenticate")).toBe('Bearer realm="MeetReady"');
   expect(anonymous.headers.get("content-type")).toBe("application/problem+json");
 
+  // ── Day 36: push notifications ────────────────────────────────────────────────
+  const installId = randomUUID();
+  const fid = fakeFcm.fid();
+  const registered = await call(token, `/devices/${installId}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ fid }),
+  });
+  expect(registered.status).toBe(200);
+  expect(await registered.json()).toMatchObject({ installId });
+
+  // A second guest books, with notes: the phone hears who and when, never what they wrote.
+  const second = await newGuest();
+  const graceEmail = guestEmail("Grace");
+  await chooseTime(second, host);
+  await fillDetails(second, "Grace Hopper", graceEmail);
+  await second.getByLabel(/Anything to share/).fill("Private: our Q1 numbers");
+  await second.getByRole("button", { name: "Confirm booking" }).click();
+  await expect(second.getByRole("heading", { name: /^You're booked/ })).toBeVisible();
+  const [push] = await fakeFcm.waitFor(fid, 1);
+  expect(push!.notification.title).toBe("New booking: Intro call");
+  // The host works in Dhaka; the time is on their clock.
+  expect(push!.notification.body).toMatch(/^Grace Hopper, \w{3} \d{1,2} \w{3}, \d{1,2}:\d{2}\s[AP]M$/);
+  expect(push!.android.notification.tag).toBe(`booking-${push!.data.bookingId}-0`);
+  expect(JSON.stringify(push)).not.toContain("Q1");
+  // The tap opens the booking: the id in the notification is one the app can read.
+  const opened = await call(token, `/bookings/${push!.data.bookingId}`);
+  expect(await opened.json()).toMatchObject({ guest: { email: graceEmail } });
+
   // ── Cancel: the guest is told (the dashboard's job), and a repeat is harmless ──
   const cancelled = await call(token, `/bookings/${id}/cancel`, {
     method: "POST",
@@ -132,6 +166,8 @@ test("the mobile app signs in, reads the agenda, cancels a meeting, and stops wh
   const [, cancelEmail] = await waitForEmails(email, 2);
   expect(cancelEmail!.html).toContain("Something came up");
   expect((await call(token, `/bookings/${id}/cancel`, { method: "POST" })).status).toBe(200);
+  // The host cancelled on this phone: the phone isn't told about its own change (the job ran: the email came).
+  expect(await fakeFcm.messages(fid)).toHaveLength(1);
 
   // ── Disconnect on the dashboard: the app stops at once, token still in date ──
   await hostPage.goto("/dashboard");
@@ -141,6 +177,9 @@ test("the mobile app signs in, reads the agenda, cancels a meeting, and stops wh
   await connected.getByRole("button", { name: "Disconnect" }).click();
   await connected.getByRole("button", { name: "Disconnect" }).click(); // confirm
   await expect(hostPage.getByText("No app connected yet.")).toBeVisible();
+  // Day 36: and its phone gets no more notifications.
+  const devices = await db.query("select 1 from push_devices where user_id = $1", [host.id]);
+  expect(devices.rowCount).toBe(0);
 
   const after = await call(token, "/me");
   expect(after.status).toBe(401);

@@ -7,6 +7,8 @@ import { briefDeps } from "@/server/ai";
 import { prepareBrief } from "@/server/ai/briefs";
 import { calendarSync } from "@/server/calendar";
 import { emailSender } from "@/server/email";
+import { devicesOf, removeDeviceByFid } from "@/server/push/devices";
+import { createFcm, parseServiceAccount } from "@/server/push/fcm";
 import { attemptDelivery, deleteOldDeliveries, queueBookingDeliveries } from "@/server/webhooks/deliveries";
 import {
   BOOKING_CHANGED,
@@ -26,6 +28,12 @@ import { runInline } from "./inline";
  *    durable steps, retries, reminders.
  *  - inline (inline.ts), when it isn't, or when sending to Inngest fails.
  */
+
+// Day 36: notifications only when Firebase's key is set (Production). A malformed key throws here, at
+// startup, rather than on the first booking.
+const fcm = env.FCM_SERVICE_ACCOUNT
+  ? createFcm({ account: parseServiceAccount(env.FCM_SERVICE_ACCOUNT), apiUrl: env.FCM_API_URL })
+  : null;
 
 const deps: JobDeps = {
   db,
@@ -53,6 +61,13 @@ const deps: JobDeps = {
       ),
     cleanup: () => deleteOldDeliveries(db, new Date()),
   },
+  push: fcm
+    ? {
+        devicesOf: (userIds) => devicesOf(db, userIds),
+        send: (message) => fcm.send(message),
+        forget: (fid) => removeDeviceByFid(db, fid),
+      }
+    : undefined,
 };
 
 export const inngest = new Inngest({

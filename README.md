@@ -290,6 +290,11 @@ Each day of the build has its own write-up with the decisions, the reasons and t
   details with the guest's own time and the AI brief labelled, Join Meet, and cancel / no-show buttons driven only
   by the server's `actions` (re-asked at the meeting's start and end), no optimistic updates. CI builds a signed
   release APK on `main` with a stable upload key from secrets. 37 Dart tests.
+- [Day 36: Push notifications](docs/day-36.md): Flutter, part 4. A booking reaches the host's phone in seconds:
+  the booking's job sends it through Firebase Cloud Messaging (HTTP v1, plain `fetch`, a JWT signed with
+  `node:crypto`), never to the host who made the change, with only the type, name and time; a tap opens the booking.
+  Phones are a REST resource (a phone belongs to whoever signed in last), Disconnect removes them, and Android's
+  tag makes a retried send replace itself. 53 Dart tests.
 - [Deploying](docs/deploy.md): the runbook for Vercel + Neon (branch per preview), Google, Resend and GitHub.
 - [Backlog](docs/backlog.md): everything not built yet, with the reason and when it fits.
 - [Handoff](docs/handoff.md): one-page summary of the state, conventions and gotchas, for picking the work up fresh.

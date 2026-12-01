@@ -42,6 +42,8 @@ are no CORS headers on purpose: the API is for native apps, not for other websit
 | `POST /api/v1/bookings/{id}/cancel`    | `bookings:write` | Cancels; the guest is emailed. Body `{"reason": "…"}` is optional      |
 | `PUT /api/v1/bookings/{id}/no-show`    | `bookings:write` | Marks that the guest didn't show up (only after the meeting ends)      |
 | `DELETE /api/v1/bookings/{id}/no-show` | `bookings:write` | Removes the mark                                                       |
+| `PUT /api/v1/devices/{installId}`      | `bookings:read`  | Push notifications on this phone (Day 36). Body `{"fid": "…"}`         |
+| `DELETE /api/v1/devices/{installId}`   | `bookings:read`  | No more notifications on this phone (sign-out). `204`                  |
 | `GET /api/v1/openapi.json`             | none             | The OpenAPI document                                                   |
 
 **Conventions**
@@ -55,6 +57,10 @@ are no CORS headers on purpose: the API is for native apps, not for other websit
   doesn't keep its own copy of them.
 - **Safe to repeat:** cancelling a cancelled booking answers `200` with the booking as it is; `PUT` and `DELETE` on
   the no-show are idempotent by definition.
+- **Devices (Day 36):** `installId` is a UUID the app makes once per install. Its Firebase Installation ID (FID,
+  from firebase_messaging's `onRegistered`) goes in the body, never in the URL. A FID already registered under
+  another install or account moves to this one (a phone
+  notifies whoever signed in on it last). Disconnecting the app on the dashboard deletes its devices.
 - **Rate limit:** 300 requests per 10 minutes per host, all their apps together. Over it: `429` with `Retry-After`.
 
 ## Errors

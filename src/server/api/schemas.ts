@@ -142,6 +142,31 @@ export const cancelBodySchema = z
   })
   .register(requestSchemas, { id: "CancelRequest" });
 
+/**
+ * Day 36: a phone that gets push notifications. Keyed by the app's install id
+ * (in the path); the FID goes in the body, never in a URL (URLs end up in
+ * request logs, and the FID is a long-lived address for the phone).
+ */
+export const installIdSchema = z.uuid();
+
+export const deviceBodySchema = z
+  .object({
+    fid: z
+      .string()
+      .trim()
+      .min(1)
+      .max(4096)
+      .describe("This install's Firebase Installation ID (FID), from firebase_messaging's onRegistered."),
+  })
+  .register(requestSchemas, { id: "DeviceRequest" });
+
+export const deviceSchema = z
+  .object({
+    installId: z.uuid(),
+    updatedAt: instant,
+  })
+  .register(responseSchemas, { id: "Device", description: "A phone registered for push notifications." });
+
 export const problemSchema = z
   .object({
     type: z.string().describe("urn:meetready:problem:<code>"),
@@ -172,3 +197,4 @@ export type ApiEventType = z.infer<typeof eventTypeSchema>;
 export type BookingSummary = z.infer<typeof bookingSummarySchema>;
 export type ApiBooking = z.infer<typeof bookingSchema>;
 export type ProblemCode = z.infer<typeof problemSchema>["code"];
+export type ApiDevice = z.infer<typeof deviceSchema>;

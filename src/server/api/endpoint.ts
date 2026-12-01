@@ -3,15 +3,23 @@ import { MCP_SCOPES } from "@/lib/mcp";
 import type { LimitResult } from "@/server/rate-limit/limits";
 import {
   cancelBooking,
+  deleteDevice,
   getBooking,
   getMe,
   listBookings,
   listMyEventTypes,
+  putDevice,
   setBookingNoShow,
   type ApiDeps,
   type Outcome,
 } from "./handlers";
-import { bookingRangeSchema, cancelBodySchema, type ProblemCode } from "./schemas";
+import {
+  bookingRangeSchema,
+  cancelBodySchema,
+  deviceBodySchema,
+  installIdSchema,
+  type ProblemCode,
+} from "./schemas";
 import type { ApiCaller } from "./types";
 import type { Verifier } from "./verify";
 
@@ -134,6 +142,8 @@ function handle<T>(deps: EndpointDeps, scope: Scope, run: Run<T>) {
       }
       const outcome = await run(caller, request, (await context?.params) ?? {});
       if (!outcome.ok) return problem(outcome);
+      // Day 36: nothing to say (a DELETE): 204 No Content.
+      if (outcome.data === null) return new Response(null, { status: 204, headers: NO_STORE });
       return Response.json(outcome.data, { headers: NO_STORE });
     } catch (error) {
       deps.report(error);
@@ -164,6 +174,13 @@ async function readBody(request: Request): Promise<{ ok: true; value: unknown } 
   }
 }
 
+const invalidInstallId: Outcome<never> = {
+  ok: false,
+  code: "invalid_request",
+  detail: "The install id must be a UUID.",
+  errors: [{ path: "installId", message: "Must be a UUID." }],
+};
+
 const READ = MCP_SCOPES.read;
 const WRITE = MCP_SCOPES.write;
 
@@ -192,6 +209,27 @@ export function createApi(deps: EndpointDeps) {
     clearNoShow: handle(deps, WRITE, (caller, _r, params) =>
       setBookingNoShow(deps, caller, id(params), false),
     ),
+    // Day 36: read scope. Being told about bookings is reading them; the phone changes nothing.
+    putDevice: handle(deps, READ, async (caller, request, params) => {
+      const installId = installIdSchema.safeParse(params.installId);
+      if (!installId.success) return invalidInstallId;
+      const body = await readBody(request);
+      if (!body.ok) {
+        return {
+          ok: false,
+          code: "invalid_request",
+          detail: 'The body must be JSON, like {"fid": "…"}.',
+        };
+      }
+      const parsed = deviceBodySchema.safeParse(body.value);
+      if (!parsed.success) return invalid(parsed.error);
+      return putDevice(deps, caller, installId.data, parsed.data.fid);
+    }),
+    deleteDevice: handle(deps, READ, async (caller, _request, params) => {
+      const installId = installIdSchema.safeParse(params.installId);
+      if (!installId.success) return invalidInstallId;
+      return deleteDevice(deps, caller, installId.data);
+    }),
   };
 }
 

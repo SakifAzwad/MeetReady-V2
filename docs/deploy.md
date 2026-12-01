@@ -867,6 +867,47 @@ resource. About 10 minutes; step 5 needs [Bruno](https://www.usebruno.com) (opti
 7. **Claude is unaffected:** ask Claude something that uses MeetReady ("what's on my calendar this week?"). It still
    works: its MCP tokens are a different resource.
 
+## 27. Push notifications (Firebase Cloud Messaging), added on Day 36
+
+One secret in Vercel and one migration (0018, the `push_devices` table). Firebase project `meetready-513906` (the
+same Google Cloud project as sign-in), Android app `io.github.sakifazwad.meetready` registered, its
+`google-services.json` committed in `mobile/android/app/`. About 15 minutes.
+
+1. **A service account that can only send notifications** (least privilege: Firebase's own "Admin SDK" account can
+   do far more). [Google Cloud console](https://console.cloud.google.com) → project `meetready-513906` →
+   **IAM & Admin → Service accounts → Create service account**. Name `meetready-push`. Role: **Firebase Cloud
+   Messaging API Admin**. Done.
+2. **Its key:** open `meetready-push` → **Keys → Add key → Create new key → JSON**. A `.json` file downloads. It is a
+   password: never commit it or paste it in a chat. As one line of base64, on the clipboard (PowerShell):
+   ```powershell
+   [Convert]::ToBase64String([IO.File]::ReadAllBytes("$HOME\Downloads\meetready-513906-XXXX.json")) | Set-Clipboard
+   ```
+3. **Vercel** → Settings → Environment Variables → `FCM_SERVICE_ACCOUNT` = (paste), **Production** only,
+   **Sensitive**. Then delete the downloaded file: a new key can be made any time, and an old one revoked in the
+   same **Keys** tab.
+4. **Deploy** (push Day 36). The build log runs migration 0018. A malformed key fails at startup with "FCM_SERVICE_ACCOUNT
+   isn't JSON…" or "…is missing project_id…" in the function logs, not on the first booking.
+5. **The phone:** install the APK from CI (`mobile/README.md`), sign in. The agenda shows **Get a notification when
+   someone books…** → **Turn on** → Android asks → **Allow**. Neon → SQL Editor (`production`):
+   ```sql
+   select install_id, client_id, length(fid), updated_at from push_devices;
+   ```
+   One row, client `meetready-mobile`.
+6. **A booking:** in a private window, book your own page with your own email. Within seconds the phone shows
+   **New booking: {type}** / "{name}, {day}, {time}" on your clock. Tap it: the app opens on that booking.
+7. **While the app is open:** book again. No system notification; a snackbar at the bottom with **View**, and the
+   agenda refreshes.
+8. **Your own change:** cancel one of them in the app. The guest gets the email; your phone gets no notification
+   (it was you).
+9. **Sign out** in the app: the row is gone (run the query again). Sign in again, **Turn on** isn't needed (Android
+   remembers): the row is back. **Disconnect** the app on the dashboard: the row is gone at once.
+
+If no notification arrives: Inngest → the run of `booking-changed` → the `push` step's output. `"off"` = the key
+isn't set (step 3; redeploy after setting it). `{ sent: 0 }` with no devices = step 5's row is missing.
+`{ rejected: 1 }` = Sentry has "FCM refused a notification: CODE": `PERMISSION_DENIED` means the role in step 1 is
+missing; `SENDER_ID_MISMATCH` means the key is from another Firebase project than `google-services.json`. Phone
+side: Settings → Apps → MeetReady → Notifications must be on, and battery saver can delay notifications by minutes.
+
 ## Afterwards: how a change ships
 
 1. Push a branch → CI runs (unit + E2E) → Vercel builds a **preview** on its own database branch → try it.

@@ -1,8 +1,9 @@
 # MeetReady for hosts (Flutter)
 
 The host's companion app: sign in with MeetReady, see your bookings on your own clock, open one, join it, cancel it
-or mark a no-show. Android for now. It talks to the web app's REST API ([docs/api.md](../docs/api.md)); how and why
-it's built: [docs/day-34.md](../docs/day-34.md) and [docs/day-35.md](../docs/day-35.md).
+or mark a no-show, and get a notification when someone books, moves or cancels. Android for now. It talks to the web app's REST API ([docs/api.md](../docs/api.md)); how and why
+it's built: [docs/day-34.md](../docs/day-34.md), [docs/day-35.md](../docs/day-35.md) and
+[docs/day-36.md](../docs/day-36.md).
 
 ## Run it
 
@@ -43,6 +44,12 @@ flutter build apk --release --target-platform android-arm64
 adb install -r build\app\outputs\flutter-apk\app-release.apk
 ```
 
+## Notifications (Day 36)
+
+Firebase project `meetready-513906`. Its Android config, `android/app/google-services.json`, is committed (it names
+the project; sending needs the server's service account key, which is only in Vercel). The Google Services Gradle
+plugin reads it at build time. The server side and its key: `docs/deploy.md` step 27.
+
 ## Check it
 
 ```powershell
@@ -59,6 +66,7 @@ CI runs the same (`.github/workflows/mobile.yml`) when anything in `mobile/` cha
 - `lib/features/auth/`: tokens, secure storage, the OAuth calls, sign-in.
 - `lib/features/agenda/`: models, the repository, providers, the agenda screen.
 - `lib/features/booking/`: one booking's details, cancel and no-show (Day 35).
+- `lib/features/push/`: notifications (Day 36): Firebase behind `PushService`, the phone's registration, taps.
 - `lib/app/`: the router (one auth redirect) and the theme.
 
 Debug builds print one line per request and sign-in step (`[api]`, `[oauth]`, `[auth]`), never tokens.

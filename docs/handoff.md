@@ -1,7 +1,7 @@
-# Handoff: starting a new chat (after Day 35)
+# Handoff: starting a new chat (after Day 36)
 
-Read this first in a new chat. It replaces the long Days 1–35 conversations. Details live in `docs/day-01.md` …
-`docs/day-35.md`; the plan lives in `docs/backlog.md`.
+Read this first in a new chat. It replaces the long Days 1–36 conversations. Details live in `docs/day-01.md` …
+`docs/day-36.md`; the plan lives in `docs/backlog.md`.
 
 ## Where things stand
 
@@ -316,9 +316,34 @@ Read this first in a new chat. It replaces the long Days 1–35 conversations. D
     without it); CI writes it from secrets `ANDROID_KEYSTORE_BASE64` + `ANDROID_KEYSTORE_PASSWORD` (alias
     `upload`, PKCS12, one password) and FAILS without them. Keystore: `%USERPROFILE%\meetready-upload.jks` on
     Sakif's laptop, backed up.
-- **Numbers:** 931 unit tests (+ 14 race tests on real Postgres) + 60 E2E tests + 6 smoke tests + 16 evals (16/16 on
-  Groq, Sakif, after Day 32) + 37 Flutter tests (Day 35); typecheck, lint, format, `drizzle-kit check` and build all green. 18 migrations
-  (0000–0017).
+  - Push notifications (Day 36): `src/server/push/`. `push_devices` (migration 0018): PK `install_id` (a UUID the
+    app makes once, secure storage), `user_id`, `client_id` (FK `oauth_client.client_id`; Disconnect deletes them in
+    `disconnectAssistant`'s transaction), `fid` UNIQUE (registering a FID deletes any other row with it: a
+    phone notifies whoever signed in last). API: `PUT /api/v1/devices/{installId}` `{ fid }` (read scope,
+    idempotent) and `DELETE` (204 always; own row only); `handle` answers 204 for `data: null`. FCM: `fcm.ts`, HTTP
+    v1 over `fetch`, RS256 JWT signed with `node:crypto` (`signAssertion`), access token cached to 5 min before
+    expiry, 401 → new token once; results `unregistered` (delete the row) / `retry` (throw) / `rejected` (report the
+    code or Google's status word, never the message). Job: `sendBookingPushes` = a 4th parallel branch `push` in
+    `booking-changed`: sequence check, hosts by `hostIsTold`, each on their own clock, every device tried before
+    throwing `RetryLaterError`; Android `tag` `booking-{id}-{sequence}` so a retried send replaces itself (FCM has no
+    idempotency key); returns counts only. Text (`notifications.ts`): "New booking: {type}" / "Moved: …" /
+    "Cancelled: …", body "{guest}, Tue 1 Dec, 3:00 PM" (never notes, answers or a reason); data `{ bookingId,
+change }`. Env `FCM_SERVICE_ACCOUNT` (base64 JSON key of the `meetready-push` service account, role Firebase
+    Cloud Messaging API Admin; Production only; unset = off; parsed at startup), `FCM_API_URL` (E2E: fake on :3105,
+    `e2e/support/fake-fcm.mjs`, `fakeFcm` fixture; playwright makes a fresh RSA key per run). Runbook step 27.
+    App: `mobile/lib/features/push/`: `PushService` (Firebase behind an interface; tests use `FakePushService`),
+    `PushDevices` (register / forget / dropToken, never throw), `PushController` (AsyncNotifier, rebuilt on auth,
+    registers at every launch while allowed, sends each FID from `onRegistered` (listen, then `register()`); `enable()` asks Android, `dismiss()`
+    persists), `PushListener` above `MaterialApp.router` (tap → `go('/bookings/{id}')` after `authProvider.future`;
+    arrival while open → snackbar with View + invalidate the week and the booking). Sign-out calls
+    `pushDevices.forget()` BEFORE wiping tokens (DELETE needs them; 5 s max; then `unregister()`); a server-ended
+    session only unregisters at FCM. Agenda card asks for the permission (never at launch). Firebase native config:
+    `google-services.json` (committed) + Google Services Gradle plugin 4.5.0; `Firebase.initializeApp()` in `main`.
+    Icon `res/drawable/ic_notification.xml` (white silhouette), colour `@color/notification`. Firebase project
+    `meetready-513906` (number 817153536309), same Google Cloud project as sign-in.
+- **Numbers:** 959 unit tests (+ 14 race tests on real Postgres) + 60 E2E tests + 6 smoke tests + 16 evals (16/16 on
+  Groq, Sakif, after Day 32) + 53 Flutter tests (Day 36); typecheck, lint, format, `drizzle-kit check` and build all green. 19 migrations
+  (0000–0018).
 - **Live:** <https://meetreadyv2.vercel.app> (Vercel project `meetreadyv2`), demo booking page
   `/sakifazwad18/intro`. Neon project `meetready`, AWS US East 1, Postgres 18; a branch per preview. Set up with
   `docs/deploy.md`.
@@ -327,12 +352,13 @@ Read this first in a new chat. It replaces the long Days 1–35 conversations. D
 
 ## Next (from `docs/backlog.md`)
 
-1. **Day 35 is done and checked on the phone** (the signed release APK from CI, installed over the laptop's
-   release build; story 5 has the one fix). Push any remaining Day 35 commits and check `Mobile` is green.
-2. **Next: Day 36 (optional)**, push notifications for new bookings (Firebase Cloud Messaging, sent from the
-   jobs; the details screen already opens by id), or pick from the backlog. Days are numbered as usual, not A/B/C
-   (Sakif's call). Propose the plan with open questions first. Flutter runs on Sakif's Windows laptop (his Samsung
-   phone, Android 16); code against his `pubspec.lock`, and ask for any file you'd otherwise guess.
+1. **Day 36 is written; the Flutter side isn't run yet.** Its first run (Gradle with the Google Services plugin,
+   the service account key in Vercel, notifications on the phone) may bring fixes: add them as stories in
+   `docs/day-36.md`.
+2. **Next: the showcase day:** a GitHub Release with the signed APK, a "Mobile app" README section with
+   screenshots and a GIF (notifications included). Then pick from the backlog. Days are numbered as usual, not
+   A/B/C (Sakif's call). Propose the plan with open questions first. Flutter runs on Sakif's Windows laptop (his
+   Samsung phone, Android 16); code against his `pubspec.lock`, and ask for any file you'd otherwise guess.
 3. Email: Resend's test sender only reaches Sakif's own address until he buys a domain (planned).
 
 ## How Sakif works
@@ -372,7 +398,8 @@ Read this first in a new chat. It replaces the long Days 1–35 conversations. D
   - MCP (Day 21): `@modelcontextprotocol/server` v2 (`@modelcontextprotocol/client` in E2E only); OAuth from Better
     Auth's `@better-auth/mcp` + `@better-auth/cimd` (all `@better-auth/*` at the same version as `better-auth`).
   - Flutter 3.50.1 in `mobile/` (Day 34): Riverpod 3, go_router 18, dio 5, flutter_appauth 13,
-    flutter_secure_storage 11, freezed 4, timezone, url_launcher 6 (Day 35). Commands in `mobile/README.md`; CI `.github/workflows/mobile.yml`.
+    flutter_secure_storage 11, freezed 4, timezone, url_launcher 6 (Day 35), firebase_core 5 + firebase_messaging 17
+    (Day 36). Commands in `mobile/README.md`; CI `.github/workflows/mobile.yml`.
 - **Commands:** `npm test` (PGlite; set `TEST_DATABASE_URL` to also run the race tests on real Postgres),
   `npm run test:e2e` (Playwright; needs Postgres on :5432, wipes `meetready_e2e`; `E2E_SKIP_BUILD=1`,
   `E2E_BROWSER_CHANNEL=chrome`),
@@ -576,6 +603,19 @@ Read this first in a new chat. It replaces the long Days 1–35 conversations. D
 - **Windows + Kotlin plugins (Day 35 story 5):** `kotlin.incremental=false` in `mobile/android/gradle.properties`.
   The repo is on D: (`D:\MeetReady V2\meetready-day1\meetready`), the pub cache on C:, and Kotlin's incremental
   caches can't relate paths across drives ("Could not close incremental caches"). Don't remove it.
+- **Push notifications (Day 36):** FCM has no idempotency key: a retried send must REPLACE itself on the phone (the
+  Android tag). Never put anything in a notification you wouldn't show on a lock screen. A uniqueness rule for
+  privacy goes on what routes the message (the FID), not on what names the row. FCM addresses phones by Firebase
+  Installation ID (`message.fid`, FID mode on in the manifest); the registration-token APIs are deprecated and
+  must not be mixed in (Day 36 story 7). Code that can run before Dart
+  (FCM waking a closed app) needs native config (`google-services.json`), not Dart options.
+- **Riverpod 3 rebuilds only LISTENED providers (Day 36 story 8):** a test that `read`s a provider whose async
+  dependency changes waits forever on `.future`. Keep it listened (`container.listen`), as the app root does for
+  `pushControllerProvider`, and let async dependencies (auth) load first.
+- **File paths aren't URL paths (Day 36 story 6):** Sakif runs tests on Windows, where `path.relative` gives `\`.
+  Anything that turns a file path into a URL or a route normalises with `split(sep).join("/")`.
+- **The full unit suite takes over 15 minutes in the cloud workspace** (Day 36): run it in the background
+  (`npx vitest run --reporter=dot > /tmp/unit.log`), and the changed files' tests in the foreground first.
 - **`EventInfo.team` routes the widget's requests** (`ownerOf` → `/api/slots?team=…`) as well as naming the host:
   never drop it to change wording. A one-host team meeting (round-robin) keeps `team` and is named by its host
   (`bookingEventInfo`, `shortName`). "Has co-hosts" is `coHosts.length > 0`, not `team !== null` (Day 31 story 6).

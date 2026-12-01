@@ -10,6 +10,9 @@ import {
 } from "../email/notifications";
 import { PermanentEmailError, type EmailSender } from "../email/sender";
 import { getBookingDetails, readManageToken } from "../manage-booking";
+import type { PushMessage, SendResult } from "../push/fcm";
+import { composePush } from "../push/notifications";
+import type { DeviceTarget } from "../push/devices";
 import { findDueReminders, reminderEventId, sendReminder } from "../reminders";
 import type { AttemptOutcome, Change } from "../webhooks/deliveries";
 import {
@@ -68,6 +71,12 @@ export type JobDeps = {
     queue: (change: Change) => Promise<string[]>;
     attempt: (deliveryId: string, options: { finalAttempt: boolean }) => Promise<AttemptOutcome>;
     cleanup: () => Promise<number>;
+  };
+  /** Day 36: push notifications to the hosts' phones. Absent = not configured (no FCM_SERVICE_ACCOUNT). */
+  push?: {
+    devicesOf: (userIds: string[]) => Promise<DeviceTarget[]>;
+    send: (message: PushMessage) => Promise<SendResult>;
+    forget: (fid: string) => Promise<void>;
   };
 };
 
@@ -135,21 +144,77 @@ export async function onBookingChanged(data: BookingChangedData, steps: Steps, d
     }
     return ids?.length ?? 0;
   };
-  const [guest, hostResult, hooks] = await Promise.allSettled([
+  // Day 36: the hosts' phones, side by side with the rest: a slow FCM holds up no email. Not
+  // after the brief: a notification says who and when, which is all a lock screen should show.
+  const [guest, hostResult, hooks, push] = await Promise.allSettled([
     steps.run("email-guest", () => sendChangeEmail(deps, data, "guest")),
     hostSide(),
     webhooks(),
+    steps.run("push", () => sendBookingPushes(deps, data)),
   ]);
   if (guest.status === "rejected") throw guest.reason;
   if (hostResult.status === "rejected") throw hostResult.reason;
   if (hooks.status === "rejected") throw hooks.reason;
+  if (push.status === "rejected") throw push.reason;
   return {
     calendar,
     brief: hostResult.value.brief,
     guest: guest.value,
     host: hostResult.value.host,
     webhooks: hooks.value,
+    push: push.value,
   };
+}
+
+// ─── Push notifications (Day 36) ────────────────────────────────────────────────
+
+export type PushOutcome =
+  "off" | "missing" | "superseded" | { sent: number; forgotten: number; rejected: number };
+
+/**
+ * One booking change, to the phones of every host who'd get the email for it
+ * (`hostIsTold`: everyone but the host who made the change by hand, so
+ * cancelling on your phone doesn't buzz that phone). Each host's text is on
+ * their own clock.
+ *
+ * One step for all devices. A retry sends again to devices that already got
+ * it; the Android tag (`booking-{id}-{sequence}`) makes the phone REPLACE the
+ * first notification, so the host still sees one. Every device gets its try
+ * before anything is retried, like the co-hosts' emails.
+ */
+export async function sendBookingPushes(deps: JobDeps, data: BookingChangedData): Promise<PushOutcome> {
+  if (!deps.push) return "off";
+  const b = await getBookingDetails(deps.db, data.bookingId);
+  if (!b) return "missing";
+  if (b.sequence !== data.sequence) return "superseded";
+  const change = toChange(data);
+  const hosts = [{ id: b.hostId, timeZone: b.hostTimeZone }, ...(b.coHosts ?? [])].filter((h) =>
+    hostIsTold(b, change, h.id),
+  );
+  const zoneOf = new Map(hosts.map((h) => [h.id, h.timeZone]));
+  const devices = await deps.push.devicesOf(hosts.map((h) => h.id));
+  const result = { sent: 0, forgotten: 0, rejected: 0 };
+  let retryLater: string | null = null;
+  for (const device of devices) {
+    const outcome = await deps.push.send(composePush(b, change, zoneOf.get(device.userId)!, device.fid));
+    if (outcome.ok) {
+      result.sent++;
+    } else if (outcome.kind === "unregistered") {
+      await deps.push.forget(device.fid);
+      result.forgotten++;
+    } else if (outcome.kind === "rejected") {
+      // The reason is FCM's error code (INVALID_ARGUMENT…), never the message or the token.
+      deps.report(new Error(`FCM refused a notification: ${outcome.reason}`), {
+        area: "push",
+        bookingId: b.id,
+      });
+      result.rejected++;
+    } else {
+      retryLater ??= outcome.reason;
+    }
+  }
+  if (retryLater) throw new RetryLaterError(`FCM: ${retryLater}`);
+  return result;
 }
 
 /** "rejected": the mail provider refused it for good (PermanentEmailError): reported, not retried. */

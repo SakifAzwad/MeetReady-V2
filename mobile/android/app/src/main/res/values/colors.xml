@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Day 36: the web's navy, for the notification icon's tint. -->
+    <color name="notification">#1D2540</color>
+</resources>

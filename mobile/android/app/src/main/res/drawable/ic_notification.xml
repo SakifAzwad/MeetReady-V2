@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Day 36: the notification icon. Android uses only its alpha channel (a silhouette), so it is
+     drawn in white on transparent: a calendar page with one day marked. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- The page, with its two rings on top. -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M7,2h2v2h6V2h2v2h2a2,2 0,0 1,2 2v14a2,2 0,0 1,-2 2H5a2,2 0,0 1,-2 -2V6a2,2 0,0 1,2 -2h2V2zM5,9v11h14V9H5z" />
+    <!-- The marked day. -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12,12h4v4h-4z" />
+</vector>

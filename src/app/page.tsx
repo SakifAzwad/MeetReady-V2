@@ -293,6 +293,10 @@ const FOR_HOSTS = [
     title: "On your website and in your tools",
     body: "Embed the calendar inline or as a popup, and send signed webhooks to Zapier, Slack or your CRM when bookings change.",
   },
+  {
+    title: "MeetReady on your phone",
+    body: "An Android app for hosts: your week on your own clock, each guest's answers and brief, join, cancel or mark a no-show, and a notification when someone books, moves or cancels.",
+  },
 ];
 
 const FOR_GUESTS = [
@@ -344,10 +348,6 @@ const AI_FEATURES = [
 ];
 
 const COMING = [
-  {
-    title: "MeetReady on your phone",
-    body: "An Android app for hosts: today's and this week's meetings on your clock, each guest's answers and brief, cancel or mark a no-show.",
-  },
   {
     title: "Hold a time while the guest types",
     body: "A few minutes' hold on the picked time, so nobody takes it halfway through the form.",
@@ -417,6 +417,10 @@ const FAQ = [
   {
     q: "Can I put it on my own website?",
     a: "Yes. Event types → Embed gives you a short snippet: the calendar inside your page, or a link that opens it as a popup. Your site is told when someone books, without their details.",
+  },
+  {
+    q: "Is there a phone app?",
+    a: "For hosts, on Android. It signs in through your browser with MeetReady's own consent page, shows your bookings on your MeetReady clock, and lets you join, cancel or mark a no-show. Notifications say the meeting, the guest's name and the time; their notes and answers stay in the app. Disconnect it on your dashboard and it stops at once, notifications included.",
   },
   {
     q: "Can my team use it?",

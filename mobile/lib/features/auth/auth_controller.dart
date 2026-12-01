@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_appauth/flutter_appauth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/providers.dart';
+import '../push/push_controller.dart';
 import 'browser_sign_in.dart';
 import 'oauth_api.dart';
 import 'token_manager.dart';
@@ -43,6 +46,9 @@ class AuthController extends AsyncNotifier<AuthStatus> {
   Future<AuthStatus> build() async {
     final tokens = ref.watch(tokenManagerProvider);
     final sub = tokens.sessionEnded.listen((_) {
+      // Day 36: no token left to tell the server, but FCM can still forget this install, so the
+      // phone stops getting the host's notifications (the server drops the dead FID on its next send).
+      unawaited(ref.read(pushDevicesProvider).unregister());
       state = const AsyncData(AuthStatus.signedOut);
     });
     ref.onDispose(sub.cancel);
@@ -83,6 +89,9 @@ class AuthController extends AsyncNotifier<AuthStatus> {
   }
 
   Future<void> signOut() async {
+    // Day 36: first, while the access token still works, the server forgets this phone (no more
+    // notifications with guests' names on it). Never blocks sign-out for more than a few seconds.
+    await ref.read(pushDevicesProvider).forget();
     await ref.read(tokenManagerProvider).signOut();
     if (ref.mounted) state = const AsyncData(AuthStatus.signedOut);
   }

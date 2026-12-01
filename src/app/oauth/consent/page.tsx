@@ -96,7 +96,7 @@ async function ConsentRequest({ searchParams }: Pick<PageProps<"/oauth/consent">
         </ul>
         <p className="text-muted-foreground mt-3 text-xs leading-relaxed">
           {client.firstParty
-            ? "It talks to MeetReady only: what it shows stays between your phone and MeetReady."
+            ? "What it shows stays between your phone and MeetReady. Notifications, if you turn them on, come through Google: the meeting, the guest\u2019s name and the time."
             : "What it reads goes to that assistant\u2019s provider, under their terms."}{" "}
           You can disconnect it at any time on your dashboard.
         </p>

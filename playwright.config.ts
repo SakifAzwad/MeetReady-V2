@@ -1,9 +1,12 @@
+import { generateKeyPairSync } from "node:crypto";
 import { defineConfig, devices } from "@playwright/test";
 import {
   BASE_URL,
   E2E_AUTH_SECRET,
   E2E_DATABASE_URL,
   E2E_PORT,
+  FAKE_FCM_PORT,
+  FAKE_FCM_URL,
   FAKE_GOOGLE_PORT,
   FAKE_GOOGLE_URL,
   FAKE_GROQ_PORT,
@@ -27,6 +30,22 @@ import {
  */
 
 const channel = process.env.E2E_BROWSER_CHANNEL || undefined;
+
+/**
+ * Day 36: a service account for the fake FCM, made fresh for every run (a real RSA key, so the app signs
+ * its JWT exactly as in production). Its token endpoint is the fake's. Never a real Google key.
+ */
+const fakeServiceAccount = Buffer.from(
+  JSON.stringify({
+    type: "service_account",
+    project_id: "meetready-e2e",
+    client_email: "push@meetready-e2e.iam.gserviceaccount.com",
+    private_key: generateKeyPairSync("rsa", { modulusLength: 2048 })
+      .privateKey.export({ type: "pkcs8", format: "pem" })
+      .toString(),
+    token_uri: `${FAKE_FCM_URL}/token`,
+  }),
+).toString("base64");
 
 export default defineConfig({
   testDir: "./e2e",
@@ -76,6 +95,13 @@ export default defineConfig({
       reuseExistingServer: false,
       env: { FAKE_WEBHOOKS_PORT: String(FAKE_WEBHOOKS_PORT) },
     },
+    // A fake Firebase Cloud Messaging (Day 36): push notifications are recorded, never sent to a phone.
+    {
+      command: "node e2e/support/fake-fcm.mjs",
+      url: `${FAKE_FCM_URL}/__fake/health`,
+      reuseExistingServer: false,
+      env: { FAKE_FCM_PORT: String(FAKE_FCM_PORT) },
+    },
     // A fake customer website (Day 27) on another origin, embedding the widget the way a host's site would.
     {
       command: "node e2e/support/fake-site.mjs",
@@ -122,6 +148,9 @@ export default defineConfig({
         AI_MODEL: "",
         // Day 26: the fake receiver is on 127.0.0.1 over http, which production refuses (SSRF).
         WEBHOOK_ALLOW_PRIVATE: "1",
+        // Day 36: notifications on, through the fake FCM.
+        FCM_SERVICE_ACCOUNT: fakeServiceAccount,
+        FCM_API_URL: FAKE_FCM_URL,
       },
     },
   ],

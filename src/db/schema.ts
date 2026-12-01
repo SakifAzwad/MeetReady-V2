@@ -879,11 +879,46 @@ export const teamInvites = pgTable(
   ],
 );
 
+/**
+ * Day 36: a phone that gets push notifications (the MeetReady app, through
+ * Firebase Cloud Messaging).
+ *
+ * Keyed by the app's install id (a random UUID the app makes once and keeps in
+ * its secure storage), so re-registering after Firebase changes its FID is the
+ * same PUT, and a reinstall is a new device.
+ *
+ * `fid` is unique: a phone belongs to the account that registered it
+ * LAST. If Ada signs out offline (her row can't be deleted) and Grace signs in
+ * on the same phone, Grace's registration takes the FID and Ada's row goes,
+ * so Ada's guests never show up on Grace's screen.
+ *
+ * `clientId`: the app the host signed in with. Disconnecting it on the
+ * dashboard deletes its devices in the same transaction (no more pushes to a
+ * phone that was cut off).
+ */
+export const pushDevices = pgTable(
+  "push_devices",
+  {
+    installId: uuid().primaryKey(),
+    userId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    clientId: text()
+      .notNull()
+      .references(() => oauthClient.clientId, { onDelete: "cascade" }),
+    fid: text().notNull().unique("push_devices_fid_unique"),
+    ...timestamps,
+  },
+  // (user, client): Disconnect deletes by both; the job reads by user (the index's first column).
+  (t) => [index().on(t.userId, t.clientId)],
+);
+
 export type Team = typeof teams.$inferSelect;
 export type TeamRole = (typeof teamRole.enumValues)[number];
 
 export type WebhookEndpoint = typeof webhookEndpoints.$inferSelect;
 export type WebhookDelivery = typeof webhookDeliveries.$inferSelect;
+export type PushDevice = typeof pushDevices.$inferSelect;
 
 export type User = typeof user.$inferSelect;
 export type EventType = typeof eventTypes.$inferSelect;

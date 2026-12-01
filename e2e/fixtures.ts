@@ -14,6 +14,7 @@ import {
   BASE_URL,
   E2E_AUTH_SECRET,
   E2E_DATABASE_URL,
+  FAKE_FCM_URL,
   FAKE_GOOGLE_URL,
   FAKE_GROQ_URL,
   OUTBOX,
@@ -273,6 +274,33 @@ export const fakeGoogle = {
   async wasRevoked(token: string): Promise<boolean> {
     const res = await fetch(`${FAKE_GOOGLE_URL}/__fake/revoked?token=${encodeURIComponent(token)}`);
     return ((await res.json()) as { revoked: boolean }).revoked;
+  },
+};
+
+// ─── Firebase Cloud Messaging (Day 36) ─────────────────────────────────────────────
+
+export type FakePush = {
+  fid: string;
+  notification: { title: string; body: string };
+  data: Record<string, string>;
+  android: { priority: string; notification: { tag: string } };
+};
+
+/** Reads and controls the fake FCM (e2e/support/fake-fcm.mjs). */
+export const fakeFcm = {
+  /** A FID of the test's own, so parallel tests never see each other's notifications. */
+  fid: () => `e2e-fcm-${randomBytes(8).toString("hex")}`,
+  async messages(fid: string): Promise<FakePush[]> {
+    const res = await fetch(`${FAKE_FCM_URL}/__fake/messages/${encodeURIComponent(fid)}`);
+    return (await res.json()) as FakePush[];
+  },
+  /** Polls until `count` notifications reached the FID (jobs run after the response). */
+  async waitFor(fid: string, count: number): Promise<FakePush[]> {
+    let found: FakePush[] = [];
+    await expect
+      .poll(async () => (found = await fakeFcm.messages(fid)).length, { timeout: 10_000 })
+      .toBe(count);
+    return found;
   },
 };
 

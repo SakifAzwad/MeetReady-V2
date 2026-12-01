@@ -59,6 +59,15 @@ const bookingId = {
   description: "The booking's id. Another host's booking answers 404, like a made-up id.",
 };
 
+/** Day 36: made by the app once per install and kept in its secure storage. */
+const installId = {
+  name: "installId",
+  in: "path",
+  required: true,
+  schema: { type: "string", format: "uuid" },
+  description: "A random UUID the app makes once per install.",
+};
+
 /** Operations that change a booking: write scope; 403 without it. */
 const writeOp = (operationId: string, summary: string, description: string, extra: JsonSchema = {}) => ({
   operationId,
@@ -84,7 +93,7 @@ export function openApiDocument(appUrl: string) {
       title: "MeetReady API",
       version: "1.0.0",
       description: [
-        "The host's own data: their meeting types and bookings, for the MeetReady mobile app.",
+        "The host's own data: their meeting types and bookings, for the MeetReady mobile app, and its phones for push notifications.",
         "Sign in with OAuth 2.1 (authorization code + PKCE, a public client, no secret) and ask for",
         "`resource=urn:meetready:api`: tokens for any other resource are refused here.",
         "Times are UTC (ISO 8601); show them on the host's clock (`timeZone` from /me).",
@@ -164,6 +173,35 @@ export function openApiDocument(appUrl: string) {
           "Only for a confirmed meeting that has ended. No email: it's the host's own note. Idempotent.",
         ),
         delete: writeOp("clearNoShow", "Remove the no-show mark", "Idempotent, like the mark."),
+      },
+      "/devices/{installId}": {
+        put: {
+          operationId: "putDevice",
+          summary: "Get push notifications on this phone",
+          description:
+            "Registers this install of the app for push notifications about the host's bookings (made, moved or cancelled by someone else), or updates its Firebase Installation ID (FID) after it changed. Idempotent. A FID registered before by another install or account moves here: a phone notifies whoever signed in on it last.",
+          parameters: [installId],
+          requestBody: { required: true, content: { "application/json": { schema: ref("DeviceRequest") } } },
+          responses: {
+            "200": { description: "Registered.", content: json("Device") },
+            "400": problemResponse(
+              "A bad install id or a missing FID (code invalid_request, with `errors`).",
+            ),
+            ...COMMON_ERRORS,
+          },
+        },
+        delete: {
+          operationId: "deleteDevice",
+          summary: "Stop push notifications on this phone",
+          description:
+            "At sign-out. Idempotent: 204 whether or not it was registered (another account's install id changes nothing). Disconnecting the app on the dashboard removes its phones too.",
+          parameters: [installId],
+          responses: {
+            "204": { description: "Not registered (any more)." },
+            "400": problemResponse("The install id isn't a UUID (code invalid_request)."),
+            ...COMMON_ERRORS,
+          },
+        },
       },
     },
     components: {

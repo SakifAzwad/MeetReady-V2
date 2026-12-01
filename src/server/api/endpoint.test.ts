@@ -1,12 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
-import { bookingBriefs, bookings, user } from "@/db/schema";
+import { bookingBriefs, bookings, pushDevices, user } from "@/db/schema";
 import type { Database } from "@/db/types";
 import { MOBILE_CLIENT } from "@/lib/api";
 import { APP, book, setupHost } from "@/test/booking-fixture";
 import { createTestDb } from "@/test/db";
 import { createApi, type EndpointDeps } from "./endpoint";
-import { bookingListSchema, bookingSchema, eventTypeListSchema, meSchema, problemSchema } from "./schemas";
+import {
+  bookingListSchema,
+  bookingSchema,
+  deviceSchema,
+  eventTypeListSchema,
+  meSchema,
+  problemSchema,
+} from "./schemas";
 import type { ApiCaller } from "./types";
 import type { Verified } from "./verify";
 
@@ -289,5 +296,57 @@ describe("changing", () => {
 
     verified = as("other");
     expect((await api.markNoShow(put(), params(booking.id))).status).toBe(404);
+  });
+});
+
+describe("push devices (Day 36)", () => {
+  const PHONE = "6f1c2a4e-8b3d-4c5e-9f60-1a2b3c4d5e6f";
+  const device = (method: "PUT" | "DELETE", installId: string, body?: string) =>
+    new Request(`${BASE}/devices/${installId}`, { method, body });
+  const installParams = (installId: string) => ({ params: Promise.resolve({ installId }) });
+  const rows = () => db.select().from(pushDevices);
+
+  it("PUT registers the token for the TOKEN's user and app, whatever the body says; repeating is harmless", async () => {
+    const body = JSON.stringify({ fid: "  fcm-1  ", userId: "other" });
+    const res = await api.putDevice(device("PUT", PHONE, body), installParams(PHONE));
+    expect(res.status).toBe(200);
+    expect(deviceSchema.parse(await res.json())).toEqual({ installId: PHONE, updatedAt: NOW.toISOString() });
+    await api.putDevice(device("PUT", PHONE, body), installParams(PHONE));
+
+    expect(await rows()).toMatchObject([
+      { installId: PHONE, userId: "host", clientId: MOBILE_CLIENT.id, fid: "fcm-1" },
+    ]);
+  });
+
+  it("a read-only token is enough: being told about bookings is reading them", async () => {
+    verified = as("host", new Set(["bookings:read"]));
+    const res = await api.putDevice(device("PUT", PHONE, '{"fid":"t"}'), installParams(PHONE));
+    expect(res.status).toBe(200);
+  });
+
+  it("a made-up install id or a missing token is a 400 naming the field", async () => {
+    const bad = await api.putDevice(device("PUT", "phone-1", '{"fid":"t"}'), installParams("phone-1"));
+    expect(bad.status).toBe(400);
+    expect((await problemOf(bad)).errors).toEqual([{ path: "installId", message: "Must be a UUID." }]);
+    const empty = await api.putDevice(device("PUT", PHONE), installParams(PHONE));
+    expect((await problemOf(empty)).errors?.[0]?.path).toBe("fid");
+    expect(await rows()).toEqual([]);
+  });
+
+  it("DELETE: 204 with no body, idempotent, and another host's phone is untouched (IDOR)", async () => {
+    await api.putDevice(device("PUT", PHONE, '{"fid":"t"}'), installParams(PHONE));
+    verified = as("other");
+    const theirs = await api.deleteDevice(device("DELETE", PHONE), installParams(PHONE));
+    expect(theirs.status).toBe(204);
+    expect(await rows()).toHaveLength(1);
+
+    verified = as("host");
+    for (let i = 0; i < 2; i++) {
+      const res = await api.deleteDevice(device("DELETE", PHONE), installParams(PHONE));
+      expect(res.status).toBe(204);
+      expect(await res.text()).toBe("");
+      expect(res.headers.get("cache-control")).toBe("no-store");
+    }
+    expect(await rows()).toEqual([]);
   });
 });

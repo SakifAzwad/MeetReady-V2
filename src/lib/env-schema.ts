@@ -90,6 +90,14 @@ export function parseEnv(source: Record<string, string | undefined>) {
        * Client ID Metadata Documents. "1" only if a client can't, and then they get the read scope only.
        */
       MCP_ALLOW_DCR: emptyAsUnset(z.enum(["1"]).optional()),
+      /**
+       * Day 36: push notifications to the mobile app. Firebase's service account key (the JSON from
+       * Project settings → Service accounts), base64-encoded on one line. Unset = no notifications;
+       * everything else works. Checked when the jobs start (src/server/push/fcm.ts parseServiceAccount).
+       */
+      FCM_SERVICE_ACCOUNT: emptyAsUnset(z.string().min(1).optional()),
+      /** Day 36, E2E ONLY: a fake FCM (e2e/support/fake-fcm.mjs). Unset = the real one. */
+      FCM_API_URL: emptyAsUnset(z.url().default("https://fcm.googleapis.com")),
       /** Rate-limit store (see redisConfig): both or neither, so a half-pasted pair fails at startup, not per request. */
       REDIS: z.preprocess(
         () => redisConfig(source),

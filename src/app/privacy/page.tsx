@@ -59,10 +59,17 @@ export default function PrivacyPage() {
           <li id="mobile-app">
             <strong>If you use the MeetReady app on your phone:</strong> after you sign in and approve it, it
             shows your meeting types and bookings, including guests&apos; names, email addresses, notes and
-            answers, and lets you cancel a meeting or mark a no-show. It talks to MeetReady only. MeetReady
-            stores that you allowed it and its sign-in tokens, like an assistant&apos;s; the app keeps its own
-            copy in your phone&apos;s secure storage. Disconnect it on your dashboard at any time: it stops
-            working at once.
+            answers, and lets you cancel a meeting or mark a no-show. It talks to MeetReady only (and to
+            Google for notifications, below). MeetReady stores that you allowed it and its sign-in tokens,
+            like an assistant&apos;s; the app keeps its own copy in your phone&apos;s secure storage.
+            Disconnect it on your dashboard at any time: it stops working at once.{" "}
+            <span id="push-notifications">
+              If you turn on notifications in the app, MeetReady stores your phone&apos;s notification address
+              (from Google&apos;s Firebase Cloud Messaging) and, when a booking is made, moved or cancelled,
+              sends it the meeting type, the guest&apos;s name and the time, through Google, to show on your
+              phone. Never their notes, answers or a cancellation reason. Signing out in the app or
+              disconnecting it on your dashboard deletes the address.
+            </span>
           </li>
           <li id="webhooks">
             <strong>If you add a webhook:</strong> when a booking is made, moved or cancelled, MeetReady sends
@@ -239,7 +246,10 @@ export default function PrivacyPage() {
             Groq: writing the host&apos;s meeting brief from a guest&apos;s notes and answers, and suggesting
             times from what a guest types in &ldquo;Tell us when suits you&rdquo; (see above).
           </li>
-          <li>Google: sign-in and, if connected, Google Calendar.</li>
+          <li>
+            Google: sign-in and, if connected, Google Calendar; and Firebase Cloud Messaging, which delivers
+            the app&apos;s notifications (the meeting type, the guest&apos;s name and the time).
+          </li>
         </ul>
         <p>Data is not sold or shared with anyone else.</p>
       </LegalSection>

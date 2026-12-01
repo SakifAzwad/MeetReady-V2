@@ -29,6 +29,10 @@ export const FAKE_WEBHOOKS_URL = `http://127.0.0.1:${FAKE_WEBHOOKS_PORT}`;
 export const FAKE_SITE_PORT = 3104;
 export const FAKE_SITE_URL = `http://127.0.0.1:${FAKE_SITE_PORT}`;
 
+/** A fake Firebase Cloud Messaging (e2e/support/fake-fcm.mjs, Day 36): token swap + messages:send. */
+export const FAKE_FCM_PORT = 3105;
+export const FAKE_FCM_URL = `http://localhost:${FAKE_FCM_PORT}`;
+
 /** Wiped and re-migrated on every run (e2e/support/prepare-db.mts refuses names without "e2e"). */
 export const E2E_DATABASE_URL =
   process.env.E2E_DATABASE_URL ?? "postgresql://postgres:postgres@localhost:5432/meetready_e2e";

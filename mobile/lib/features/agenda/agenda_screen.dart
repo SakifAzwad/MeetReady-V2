@@ -8,6 +8,7 @@ import '../../core/http/problem.dart';
 import '../../core/providers.dart';
 import '../../core/time.dart';
 import '../auth/auth_controller.dart';
+import '../push/push_controller.dart';
 import 'agenda_providers.dart';
 import 'models.dart';
 
@@ -99,6 +100,7 @@ class _Agenda extends ConsumerWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: Text('Times are in ${clock.timeZone}, your MeetReady timezone.'),
           ),
+        const _NotificationsCard(),
         _WeekStrip(
           monday: monday,
           selected: day,
@@ -336,6 +338,48 @@ class _BookingTile extends StatelessWidget {
       isThreeLine: true,
       trailing: cancelled ? const Text('Cancelled') : null,
       onTap: () => context.go('/bookings/${b.id}'),
+    );
+  }
+}
+
+/// Day 36: asks for notifications when the HOST chooses, not at launch. Shown
+/// until notifications are on or the card is closed; once refused, it says
+/// where to turn them on instead (Android stops showing its prompt).
+class _NotificationsCard extends ConsumerWidget {
+  const _NotificationsCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final status = ref.watch(pushControllerProvider).value;
+    if (status == null || !status.showCard) return const SizedBox.shrink();
+    final push = ref.read(pushControllerProvider.notifier);
+    return Card(
+      margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              status.refused
+                  ? 'Notifications are off for MeetReady. To get them, turn them on in Settings, '
+                        'Apps, MeetReady, Notifications.'
+                  : 'Get a notification when someone books, moves or cancels a meeting.',
+            ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                if (status.refused)
+                  TextButton(onPressed: push.dismiss, child: const Text('OK'))
+                else ...[
+                  TextButton(onPressed: push.dismiss, child: const Text('Not now')),
+                  FilledButton(onPressed: push.enable, child: const Text('Turn on')),
+                ],
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

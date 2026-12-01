@@ -1,12 +1,13 @@
 # Backlog: what's not built yet, and why
 
 One list for everything deferred or decided against, so nothing from the reviews gets lost. Each item says
-**why it's waiting** and **when** it fits. Updated as days are delivered (last: Day 35).
+**why it's waiting** and **when** it fits. Updated as days are delivered (last: Day 36).
 
 ## Next, in order
 
-1. **Day 35 is done and checked on the phone** (the release APK from CI). Next: Day 36, push notifications
-   (optional), or pick from the list below.
+1. **Check Day 36 on the phone** (the service account key in Vercel, `docs/deploy.md` step 27), then **the showcase
+   day:** a GitHub Release with the signed APK, a "Mobile app" section in the README with screenshots and a GIF
+   (notifications included), and the landing page's link to it.
 2. **The Flutter host app (decided 30 Nov 2026; Sakif is applying for a job that asks for Flutter).** A companion
    app for HOSTS (not guests) in `mobile/` in this repo, Android only for now (he develops on Windows), Dart kept
    iOS-ready. Numbered like every other day (Sakif's call):
@@ -21,7 +22,9 @@ One list for everything deferred or decided against, so nothing from the reviews
      AI, Join Meet), cancel and no-show driven only by the booking's `actions` (re-asked at the meeting's start and
      end), and a signed release APK as a CI artifact (a stable upload key from secrets; Play comes later). See
      `docs/day-35.md`.
-   - **Day 36 (optional):** push notifications for new bookings (Firebase Cloud Messaging, sent from the jobs).
+   - **Day 36 (done):** push notifications when a booking is made, moved or cancelled (Firebase Cloud Messaging
+     from the booking's job, plain `fetch`), a tap opens the booking, phones registered through `/api/v1/devices`.
+     See `docs/day-36.md`.
    - **Later, mobile:** bundle the web's fonts as TTF (the repo has only woff2); App Links (https redirect) on the
      domain day; iOS (the Dart is iOS-ready; needs a Mac to build); an offline copy of the agenda; move a booking
      from the app and Play internal testing (both in the table below).
@@ -53,7 +56,8 @@ under concurrency (Day 31); the booking assistant on team pages, searching the t
 budget per team (Day 32); a versioned REST API for the mobile app on the same OAuth server, its tokens bound to their
 own resource, with an OpenAPI document generated from the Zod schemas (Day 33); the Flutter host app's sign-in
 (system browser, PKCE, one refresh at a time) and week agenda on the host's clock (Day 34); booking details, cancel
-and no-show driven by the server's `actions`, and a signed release APK from CI (Day 35).
+and no-show driven by the server's `actions`, and a signed release APK from CI (Day 35); push notifications for
+booking changes, through Firebase Cloud Messaging from the booking's job (Day 36).
 
 ## Ideas from reviews, deferred
 
@@ -120,6 +124,10 @@ and no-show driven by the server's `actions`, and a signed release APK from CI (
 | **Move a booking from the app**                                                     | Day 35 | The API has no move endpoint: moving needs free times (`/api/slots` is the booking page's, not the API's) and a time picker on the phone. The web's Move button covers it.                                                                                                                                                                                                                           | When the app is used daily                         |
 | **Play Store internal testing** (AAB, Play App Signing)                             | Day 35 | Sideloading the CI APK works for one phone. Play needs a $25 developer account, a privacy form, an AAB build and an upload of each version; the upload key already exists (Day 35), so it's the same key.                                                                                                                                                                                            | If other people should try the app                 |
 | **Show the app's version in the app**                                               | Day 35 | Android's app info shows the version code (= the CI run number). An "About" line needs `package_info_plus`, one more plugin.                                                                                                                                                                                                                                                                         | When there are testers                             |
+| **Notification channels per kind** (new / moved / cancelled)                        | Day 36 | Every notification uses FCM's default channel, so Android's settings can only turn them all on or off. Channels need creating on the phone (`flutter_local_notifications` or a few lines of Kotlin) and a `channel_id` per message.                                                                                                                                                                  | When a host wants only some                        |
+| **Notification settings in the app** (which changes, quiet hours)                   | Day 36 | Android's own settings turn notifications off per app. Choosing kinds needs channels (above) or a per-device preference on the server, read by the push step.                                                                                                                                                                                                                                        | With channels                                      |
+| **Open the tapped booking after signing in**                                        | Day 36 | A tap while signed out goes to sign-in, then the agenda (Sakif's call: simple). Remembering the target means holding a pending location through the redirect.                                                                                                                                                                                                                                        | If it comes up                                     |
+| **Reminders on the phone** (an hour before)                                         | Day 36 | The host's calendar already reminds them (the meeting is in Google Calendar). The reminder sweep could send a push to hosts too.                                                                                                                                                                                                                                                                     | If hosts without Google Calendar ask               |
 | **ETags and `304 Not Modified`** on the agenda                                      | Day 33 | Saves bytes when the app refreshes an unchanged week. A week is a few KB; not worth the cache logic yet.                                                                                                                                                                                                                                                                                             | If the app polls often                             |
 
 ## Decided against

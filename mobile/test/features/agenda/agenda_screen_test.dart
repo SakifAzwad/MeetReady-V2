@@ -1,13 +1,25 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:meetready/core/local_store.dart';
 import 'package:meetready/core/providers.dart';
 import 'package:meetready/core/time.dart';
 import 'package:meetready/features/agenda/agenda_providers.dart';
 import 'package:meetready/features/agenda/agenda_screen.dart';
 import 'package:meetready/features/agenda/models.dart';
+import 'package:meetready/features/push/push_controller.dart';
 
 import 'sample_data.dart';
+
+/// Day 36: the notifications state, fixed (no Firebase in tests).
+class _FixedPush extends PushController {
+  _FixedPush(this.status);
+
+  final PushStatus status;
+
+  @override
+  Future<PushStatus> build() async => status;
+}
 
 /// The agenda on the host's clock (Day 34). No network: the providers it reads
 /// are replaced with fixed answers, and "now" is fixed.
@@ -16,7 +28,9 @@ void main() {
 
   final requestedWeeks = <Day>[];
 
-  Widget app() => ProviderScope(
+  Widget app({
+    PushStatus push = const PushStatus(allowed: true, refused: false, dismissed: false),
+  }) => ProviderScope(
     retry: (_, _) => null,
     overrides: [
       // 09:00 on Tue 1 Dec in Dhaka (03:00 UTC).
@@ -31,6 +45,8 @@ void main() {
           image: null,
         ),
       ),
+      pushControllerProvider.overrideWith(() => _FixedPush(push)),
+      localStoreProvider.overrideWithValue(MemoryLocalStore()),
       weekBookingsProvider.overrideWith((ref, monday) async {
         requestedWeeks.add(monday);
         return BookingList.fromJson(sampleBookingListJson);
@@ -77,5 +93,26 @@ void main() {
     expect(find.text('Dec 7 – Dec 13'), findsOneWidget);
     expect(requestedWeeks.last, (year: 2026, month: 12, day: 7));
     expect(find.text('Today'), findsOneWidget);
+  });
+
+  testWidgets('Day 36: offers notifications until they are on or the card is closed', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(push: const PushStatus(allowed: false, refused: false, dismissed: false)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Get a notification when someone books'), findsOneWidget);
+    await tester.tap(find.text('Not now'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Get a notification'), findsNothing);
+    expect(find.text('Intro call'), findsOneWidget, reason: 'the agenda is still there');
+  });
+
+  testWidgets('Day 36: no card once notifications are on', (tester) async {
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Get a notification'), findsNothing);
   });
 }

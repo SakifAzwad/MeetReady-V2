@@ -1,5 +1,5 @@
 import { and, desc, eq, isNull } from "drizzle-orm";
-import { oauthAccessToken, oauthClient, oauthConsent, oauthRefreshToken } from "@/db/schema";
+import { oauthAccessToken, oauthClient, oauthConsent, oauthRefreshToken, pushDevices } from "@/db/schema";
 import type { Database } from "@/db/types";
 import { MOBILE_CLIENT } from "@/lib/api";
 
@@ -90,8 +90,9 @@ export async function hasConsent(db: Database, userId: string, clientId: string)
 
 /**
  * Disconnect: the consent goes (so the route refuses the current access
- * token at once), and the refresh tokens are revoked (so no new one can be
- * made). Reconnecting means signing in and approving again. Scoped to the
+ * token at once), the refresh tokens are revoked (so no new one can be
+ * made), and the app's push devices are deleted (Day 36: no notifications to
+ * a phone that was cut off). Reconnecting means signing in and approving again. Scoped to the
  * host: another host's connection to the same assistant is untouched.
  */
 export async function disconnectAssistant(
@@ -116,6 +117,10 @@ export async function disconnectAssistant(
           isNull(oauthRefreshToken.revoked),
         ),
       );
+    // Day 36: the app's phones stop getting push notifications, in the same transaction.
+    await tx
+      .delete(pushDevices)
+      .where(and(eq(pushDevices.userId, userId), eq(pushDevices.clientId, clientId)));
     // Opaque access tokens (none for MCP, which uses JWTs; here for completeness).
     await tx
       .update(oauthAccessToken)

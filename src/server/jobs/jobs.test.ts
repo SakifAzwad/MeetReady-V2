@@ -1,8 +1,16 @@
 import { and, eq } from "drizzle-orm";
 import { Inngest } from "inngest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { bookingBriefs, bookingReminders, bookings, webhookDeliveries, webhookEndpoints } from "@/db/schema";
+import {
+  bookingBriefs,
+  bookingReminders,
+  bookings,
+  pushDevices,
+  webhookDeliveries,
+  webhookEndpoints,
+} from "@/db/schema";
 import type { Database } from "@/db/types";
+import { MOBILE_CLIENT } from "@/lib/api";
 import { APP, book, connectCalendar, SECRET, setupHost } from "@/test/booking-fixture";
 import { createTestDb } from "@/test/db";
 import { CalendarUnavailableError } from "../calendar/google-api";
@@ -16,6 +24,8 @@ import {
   type EmailSender,
 } from "../email/sender";
 import { cancelBookingAsHost, rescheduleBookingByToken } from "../manage-booking";
+import { devicesOf, registerDevice, removeDeviceByFid } from "../push/devices";
+import type { PushMessage, SendResult } from "../push/fcm";
 import { reminderEventId } from "../reminders";
 import {
   attemptDelivery,
@@ -41,6 +51,7 @@ import {
   onReminderDue,
   onReminderSweep,
   RetryLaterError,
+  sendBookingPushes,
   type JobDeps,
   type Steps,
 } from "./handlers";
@@ -159,6 +170,7 @@ describe("booking-changed", () => {
       guest: "sent",
       host: "sent",
       webhooks: 0,
+      push: "off", // no FCM key in these deps (Day 36)
     });
     expect(attemptSync).toHaveBeenCalledWith(r.booking.id);
     const mail = sender as ReturnType<typeof createMemorySender>;
@@ -611,5 +623,137 @@ describe("refused emails (Day 29 story)", () => {
       .where(and(eq(bookingReminders.bookingId, r.booking.id), eq(bookingReminders.kind, "hour")));
     expect(recorded).toHaveLength(1);
     expect(await onReminderDue(due, durable().steps, deps)).toBe("already_sent");
+  });
+});
+
+describe("push notifications (Day 36)", () => {
+  const PHONE = "6f1c2a4e-8b3d-4c5e-9f60-1a2b3c4d5e6f";
+  const TABLET = "0a9b8c7d-6e5f-4a3b-8c2d-1e0f9a8b7c6d";
+
+  /** The real device table; FCM faked. `answer` decides each send's result. */
+  async function withPhones(answer: (m: PushMessage) => SendResult = () => ({ ok: true })) {
+    await registerDevice(
+      db,
+      { userId: "host", clientId: MOBILE_CLIENT.id, installId: PHONE, fid: "phone" },
+      NOW,
+    );
+    const sent: PushMessage[] = [];
+    const made = makeDeps();
+    made.deps.push = {
+      devicesOf: (ids) => devicesOf(db, ids),
+      send: vi.fn(async (m: PushMessage) => {
+        sent.push(m);
+        return answer(m);
+      }),
+      forget: (fid) => removeDeviceByFid(db, fid),
+    };
+    return { ...made, sent };
+  }
+
+  it("a guest's booking reaches the host's phone, on the host's clock; Inngest stores counts only", async () => {
+    const r = await book(db, START, LONG_AGO); // 10:00 in Dhaka
+    const { deps, sent } = await withPhones();
+    const run = durable();
+
+    const result = await onBookingChanged(changed(r.booking.id), run.steps, deps);
+
+    expect(result.push).toEqual({ sent: 1, forgotten: 0, rejected: 0 });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({
+      fid: "phone",
+      title: "New booking: Intro call",
+      data: { bookingId: r.booking.id, change: "created" },
+      tag: `booking-${r.booking.id}-0`,
+    });
+    expect(sent[0]!.body).toMatch(/^Ada, Fri 20 Nov, 10:00\sAM$/);
+    expect(JSON.stringify(run.memo.get("push"))).not.toMatch(/Ada|phone|@/);
+  });
+
+  it("never the guest's notes, answers or reason: those stay behind the app's sign-in", async () => {
+    const r = await book(db, START, LONG_AGO);
+    await db.update(bookings).set({ guestNotes: "Private: my salary" }).where(eq(bookings.id, r.booking.id));
+    const { deps, sent } = await withPhones();
+    await onBookingChanged(changed(r.booking.id), durable().steps, deps);
+    expect(JSON.stringify(sent)).not.toContain("Private");
+  });
+
+  it("cancelling on your own phone doesn't buzz it (the email rule: hostIsTold)", async () => {
+    const r = await book(db, START, LONG_AGO);
+    const cancelled = await cancelBookingAsHost(db, "host", r.booking.id, "Ill", LONG_AGO);
+    if (!cancelled.ok) throw new Error("cancel failed");
+    const { deps, sent } = await withPhones();
+
+    const outcome = await sendBookingPushes(
+      deps,
+      changed(r.booking.id, cancelled.sequence, { change: "cancelled" }),
+    );
+
+    expect(outcome).toEqual({ sent: 0, forgotten: 0, rejected: 0 });
+    expect(sent).toEqual([]);
+  });
+
+  it("a change that's been overtaken sends nothing; no FCM key sends nothing", async () => {
+    const r = await book(db, START, LONG_AGO);
+    const { deps, sent } = await withPhones();
+    expect(await sendBookingPushes(deps, changed(r.booking.id, 5))).toBe("superseded");
+    expect(sent).toEqual([]);
+    expect(await sendBookingPushes(makeDeps().deps, changed(r.booking.id))).toBe("off");
+  });
+
+  it("an uninstalled app's FID is forgotten; the host's other phone still gets it", async () => {
+    const r = await book(db, START, LONG_AGO);
+    const { deps, sent } = await withPhones((m) =>
+      m.fid === "phone"
+        ? { ok: false, kind: "unregistered", status: 404, reason: "UNREGISTERED" }
+        : { ok: true },
+    );
+    await registerDevice(
+      db,
+      { userId: "host", clientId: MOBILE_CLIENT.id, installId: TABLET, fid: "tablet" },
+      NOW,
+    );
+
+    expect(await sendBookingPushes(deps, changed(r.booking.id))).toEqual({
+      sent: 1,
+      forgotten: 1,
+      rejected: 0,
+    });
+    expect(sent.map((m) => m.fid).sort()).toEqual(["phone", "tablet"]);
+    expect((await db.select().from(pushDevices)).map((d) => d.fid)).toEqual(["tablet"]);
+  });
+
+  it("FCM busy: the step throws for Inngest to retry, and the retry doesn't email anyone twice", async () => {
+    const r = await book(db, START, LONG_AGO);
+    let busy = true;
+    const { deps, sent, sender } = await withPhones(() =>
+      busy ? { ok: false, kind: "retry", status: 503, reason: "HTTP 503" } : { ok: true },
+    );
+    const run = durable();
+
+    await expect(onBookingChanged(changed(r.booking.id), run.steps, deps)).rejects.toThrow(RetryLaterError);
+    busy = false;
+    const result = await onBookingChanged(changed(r.booking.id), run.steps, deps);
+
+    expect(result.push).toEqual({ sent: 1, forgotten: 0, rejected: 0 });
+    expect(sent).toHaveLength(2); // the same tag both times: the phone shows one
+    expect(new Set(sent.map((m) => m.tag)).size).toBe(1);
+    expect((sender as ReturnType<typeof createMemorySender>).sent).toHaveLength(2); // guest + host, once each
+  });
+
+  it("a refused message is reported once (FCM's code, nothing else) and not retried", async () => {
+    const r = await book(db, START, LONG_AGO);
+    const { deps, report } = await withPhones(() => ({
+      ok: false,
+      kind: "rejected",
+      status: 400,
+      reason: "INVALID_ARGUMENT",
+    }));
+    expect(await sendBookingPushes(deps, changed(r.booking.id))).toEqual({
+      sent: 0,
+      forgotten: 0,
+      rejected: 1,
+    });
+    expect(report).toHaveBeenCalledOnce();
+    expect(String(report.mock.calls[0]![0])).toBe("Error: FCM refused a notification: INVALID_ARGUMENT");
   });
 });

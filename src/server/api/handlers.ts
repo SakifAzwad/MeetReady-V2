@@ -11,7 +11,8 @@ import {
   type HostBookingRow,
 } from "@/server/manage-booking";
 import type { BookingChangeNotice } from "@/server/mcp/tools";
-import type { ApiBooking, ApiEventType, BookingSummary, Me, ProblemCode } from "./schemas";
+import { registerDevice, removeDevice } from "@/server/push/devices";
+import type { ApiBooking, ApiDevice, ApiEventType, BookingSummary, Me, ProblemCode } from "./schemas";
 import type { ApiCaller } from "./types";
 
 /*
@@ -149,6 +150,34 @@ export async function setBookingNoShow(
   }
   const row = await getHostBooking(deps.db, caller.userId, bookingId);
   return row ? { ok: true, data: details(row, now) } : notFound;
+}
+
+/**
+ * Day 36: this phone gets the host's push notifications from now on. The
+ * device is the token's user's and app's (`caller`), whatever the body says.
+ */
+export async function putDevice(
+  deps: ApiDeps,
+  caller: ApiCaller,
+  installId: string,
+  fid: string,
+): Promise<Outcome<ApiDevice>> {
+  const row = await registerDevice(
+    deps.db,
+    { userId: caller.userId, clientId: caller.clientId, installId, fid },
+    deps.now(),
+  );
+  return { ok: true, data: { installId: row.installId, updatedAt: row.updatedAt.toISOString() } };
+}
+
+/** Day 36: sign-out on the phone. 204 whether or not it was there (idempotent; reveals nothing). */
+export async function deleteDevice(
+  deps: ApiDeps,
+  caller: ApiCaller,
+  installId: string,
+): Promise<Outcome<null>> {
+  await removeDevice(deps.db, caller.userId, installId);
+  return { ok: true, data: null };
 }
 
 function summary(b: HostBookingRow): BookingSummary {

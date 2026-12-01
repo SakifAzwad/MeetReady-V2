@@ -327,8 +327,8 @@ Read this first in a new chat. It replaces the long Days 1–35 conversations. D
 
 ## Next (from `docs/backlog.md`)
 
-1. **Day 35 is written, not yet run on the phone.** Its first run (analyze, test, a local release build, the
-   signing secrets, the CI APK) may bring fixes; add them as stories in `docs/day-35.md`.
+1. **Day 35 is done and checked on the phone** (the signed release APK from CI, installed over the laptop's
+   release build; story 5 has the one fix). Push any remaining Day 35 commits and check `Mobile` is green.
 2. **Next: Day 36 (optional)**, push notifications for new bookings (Firebase Cloud Messaging, sent from the
    jobs; the details screen already opens by id), or pick from the backlog. Days are numbered as usual, not A/B/C
    (Sakif's call). Propose the plan with open questions first. Flutter runs on Sakif's Windows laptop (his Samsung
@@ -573,6 +573,9 @@ Read this first in a new chat. It replaces the long Days 1–35 conversations. D
 - **Android updates need the same signing key (Day 35).** CI APKs are signed with the upload key from secrets; a
   missing secret fails the job (a throwaway key would block every later update). A laptop `flutter run` (debug key)
   ↔ CI APK switch needs one uninstall.
+- **Windows + Kotlin plugins (Day 35 story 5):** `kotlin.incremental=false` in `mobile/android/gradle.properties`.
+  The repo is on D: (`D:\MeetReady V2\meetready-day1\meetready`), the pub cache on C:, and Kotlin's incremental
+  caches can't relate paths across drives ("Could not close incremental caches"). Don't remove it.
 - **`EventInfo.team` routes the widget's requests** (`ownerOf` → `/api/slots?team=…`) as well as naming the host:
   never drop it to change wording. A one-host team meeting (round-robin) keeps `team` and is named by its host
   (`bookingEventInfo`, `shortName`). "Has co-hosts" is `coHosts.length > 0`, not `team !== null` (Day 31 story 6).

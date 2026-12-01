@@ -5,8 +5,8 @@ One list for everything deferred or decided against, so nothing from the reviews
 
 ## Next, in order
 
-1. **Check Day 35 on the phone** (the release APK from CI, installed over the laptop's release build) and that the
-   `Mobile` workflow's `apk` job is green with the signing secrets in place.
+1. **Day 35 is done and checked on the phone** (the release APK from CI). Next: Day 36, push notifications
+   (optional), or pick from the list below.
 2. **The Flutter host app (decided 30 Nov 2026; Sakif is applying for a job that asks for Flutter).** A companion
    app for HOSTS (not guests) in `mobile/` in this repo, Android only for now (he develops on Windows), Dart kept
    iOS-ready. Numbered like every other day (Sakif's call):

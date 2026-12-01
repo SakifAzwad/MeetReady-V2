@@ -18,7 +18,10 @@
   days. Without the secrets the job fails instead of signing with a throwaway key.
 - **Tests:** 20 new Dart tests (37 in all): 2 for the model, 5 for the screen's sentences, 4 for the calls on the
   wire, 9 widget tests for the screen with real Dio and a fake server that applies the server's rules.
-- **Not checked on the phone yet** (written blind, like Day 34): see "First run" below.
+- **Checked on the phone** (Samsung, Android 16) with the signed release APK from CI, installed over the laptop's
+  release build: sign-in, details, the guest's own time, Join and email, cancel with a reason (agenda and email
+  updated), no-show and undo, Cancel disappearing at the start, and cancel while offline. Getting there took one
+  Gradle fix for Windows (story 5).
 
 ## 1. Decisions
 
@@ -185,6 +188,7 @@ mobile/
   lib/features/agenda/agenda_screen.dart      uses parseHexColor
   pubspec.yaml, pubspec.lock                  + url_launcher 6.3.3
   android/app/build.gradle.kts                release signing from key.properties
+  android/gradle.properties                   kotlin.incremental=false (story 5)
   android/app/src/main/AndroidManifest.xml    <queries> for https and mailto
   test/features/booking/                      sample_booking, models, booking_text, booking_repository, booking_screen
 .github/workflows/mobile.yml                  + workflow_dispatch, + the apk job
@@ -202,6 +206,10 @@ As on Day 34, nothing here has been compiled before Sakif's first run. What to l
   should complete in `pumpAndSettle`; if a test hangs there, that's the first suspect.
 - **The release build is new.** R8 shrinks release code, and a plugin missing its keep rules fails only there (sign-in,
   secure storage). Build and install the release APK on the laptop BEFORE pushing (steps below).
+
+**How it went:** the one failure was in Gradle, building a plugin's Kotlin on Windows (story 5). Once that was fixed,
+the CI run went green (analyze and tests in `check`, then the signed APK), and every check on the phone passed in the
+release build.
 
 ## 4. Likely interview questions
 
@@ -282,3 +290,22 @@ next day.
 
 **Lesson:** a fallback is a decision about what to show when you don't know. It has to be made per screen: "show
 something" for the agenda, "show nothing" for a detail someone will act on.
+
+### 5. The release build failed in a plugin's Kotlin, only on Windows
+
+**Problem:** the first local `flutter build apk --release` stopped after six minutes in
+`:url_launcher_android:compileReleaseKotlin`: "Could not close incremental caches in
+D:\MeetReady V2\…\build\url_launcher_android\kotlin\…". Nothing in our Dart; `url_launcher` was new today and is the
+first plugin with Kotlin sources that this build compiled.
+
+**What I did:** read the path in the error. The build folder is on D:, but the plugin's source lives in the pub cache
+on C: (`%LOCALAPPDATA%\Pub\Cache`). Kotlin's incremental compiler stores paths relative to each other in its
+caches, and on Windows there is no relative path from one drive to another, so it can't write them. Two ways out:
+move the pub cache to D: (every machine would have to know), or turn incremental Kotlin compilation off for the
+project. I added `kotlin.incremental=false` to `android/gradle.properties`, with the reason beside it, then
+`flutter clean` and built again: it passed. The cost is small: plugins compile once per clean build, and our app
+has no Kotlin of its own.
+
+**Lesson:** read the paths in a build error, not just its last line. "Different drives" is a Windows-only failure
+that CI on Linux would never show, so it's the laptop's build that has to be tried before pushing, which is why the
+steps put the local release build first.

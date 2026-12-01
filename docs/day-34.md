@@ -20,6 +20,9 @@
 - **Tests:** 17 Dart tests: 6 for token refresh (real Dio and interceptor, fake server), 6 for the week maths, 2 for
   the models, 3 widget tests for the agenda. A new GitHub Actions workflow (`mobile.yml`) runs format, analyze and
   test when `mobile/` changes.
+- **Checked on the phone** (Samsung, Android 16) against production: sign-in, agenda, refresh, resume, restart,
+  offline, Disconnect, sign-out and another phone timezone. Getting there took two web fixes (stories 7 and 8)
+  and one manifest fix (story 9).
 - **Not yet:** booking details, cancel, no-show and the APK artifact (Day 35). Tapping a booking opens a placeholder.
 
 ## 1. Decisions
@@ -288,3 +291,29 @@ gone. Three runs in a row pass at the failing time.
 started yet, and the minimum it asks for should come from the hours it asserts, with the arithmetic written
 next to it. Third story of this kind (Day 31 story 5, Day 33 story 1): before trusting a date-picking helper,
 ask what it picks at the worst hour.
+
+### 9. Back on the sign-in screen, with nothing to go on
+
+**Problem:** with the consent page fixed, signing in on the phone opened the browser, flashed MeetReady, came back
+to the app, and showed the sign-in screen again: no error, no message. The app logged nothing, so there was
+nothing to read.
+
+**What I did:** didn't guess. First I added one debug-only log line per step (`DebugLog` on both Dio clients,
+plus `[auth]` lines in sign-in and TokenManager: method, path, status, problem `code`, and why a session ended;
+never tokens, headers or bodies). The next run showed:
+
+```
+W/AppAuth: No stored state - unable to handle response
+I/flutter: [auth] browser closed without signing in
+```
+
+So the server had sent the code, and AppAuth threw it away. Flutter's current template puts
+`android:taskAffinity=""` on `MainActivity` (it keeps the app's screens in a task of their own). AppAuth starts the
+sign-in inside that task, but the browser's redirect lands in the app's DEFAULT task, where a fresh copy of
+AppAuth's activity has none of the saved request (state, PKCE verifier), so it reports "cancelled". Removing
+`android:taskAffinity=""` puts both in the same task. Sign-in worked, and all nine checks on the phone passed
+(agenda, refresh, resume, restart, offline, Disconnect, sign-out, another timezone, the booking tap).
+
+**Lesson:** when a failure has no message, the first fix is to make it say something. Ten lines of logging found in
+one run what an hour of guessing wouldn't have. And a template default can collide with a library's assumptions:
+the log named the library, the library's message named the missing state, and the manifest explained why.

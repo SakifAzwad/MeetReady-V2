@@ -38,6 +38,11 @@ CI runs the same (`.github/workflows/mobile.yml`) when anything in `mobile/` cha
 - `lib/features/agenda/`: models, the repository, providers, the agenda screen.
 - `lib/app/`: the router (one auth redirect) and the theme.
 
+Debug builds print one line per request and sign-in step (`[api]`, `[oauth]`, `[auth]`), never tokens.
+
+**Don't add `android:taskAffinity=""` to `MainActivity`** (newer `flutter create` templates do): the sign-in
+redirect then lands in another task and AppAuth drops it ("No stored state"). See docs/day-34.md story 9.
+
 The OAuth client (`meetready-mobile`) and its redirect `io.github.sakifazwad.meetready:/oauth/callback` are
 registered on the server by migration 0017. The scheme must match `applicationId` and the `appAuthRedirectScheme`
 placeholder in `android/app/build.gradle.kts`.

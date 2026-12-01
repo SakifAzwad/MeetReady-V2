@@ -10,7 +10,8 @@ import '../../features/auth/token_manager.dart';
 /// refresh (shared with every other request doing the same: see TokenManager)
 /// and retry ONCE. A second 401 is passed on: no loop.
 class AuthInterceptor extends Interceptor {
-  AuthInterceptor({required TokenManager tokens, required Dio dio}) : _tokens = tokens, _dio = dio;
+  // Private named parameters: callers still write `tokens:` and `dio:`.
+  AuthInterceptor({required this._tokens, required this._dio});
 
   final TokenManager _tokens;
 
@@ -20,7 +21,10 @@ class AuthInterceptor extends Interceptor {
   static const _retried = 'meetready.retried';
 
   @override
-  Future<void> onRequest(RequestOptions options, RequestInterceptorHandler handler) async {
+  Future<void> onRequest(
+    RequestOptions options,
+    RequestInterceptorHandler handler,
+  ) async {
     try {
       final token = await _tokens.accessToken();
       if (token != null) options.headers['Authorization'] = 'Bearer $token';
@@ -34,7 +38,10 @@ class AuthInterceptor extends Interceptor {
   }
 
   @override
-  Future<void> onError(DioException err, ErrorInterceptorHandler handler) async {
+  Future<void> onError(
+    DioException err,
+    ErrorInterceptorHandler handler,
+  ) async {
     final options = err.requestOptions;
     if (err.response?.statusCode != 401 || options.extra[_retried] == true) {
       handler.next(err);

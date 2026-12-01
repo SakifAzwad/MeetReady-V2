@@ -312,9 +312,8 @@ Read this first in a new chat. It replaces the long Days 1–34 conversations. D
 
 ## Next (from `docs/backlog.md`)
 
-1. **Sakif:** push Day 34 and check both workflows (`CI`, `Mobile`) are green. The Dart was written without a
-   compiler (Claude's workspace has no Flutter): `docs/day-34.md` section 3 lists the calls to check first if
-   `flutter analyze` complains.
+1. **Day 34 is done and checked on the phone** (story 9 has the last fix). Push any remaining Day 34 commits
+   and check both workflows (`CI`, `Mobile`) are green.
 2. **Next: Day 35**, booking details, cancel and no-show (driven by the booking's `actions`), and the APK as a CI
    artifact (then Day 36 push notifications, optional). Days are numbered as usual, not A/B/C (Sakif's call).
    Propose the plan with open questions first. Flutter runs on Sakif's Windows laptop (his Samsung phone,
@@ -546,6 +545,10 @@ Read this first in a new chat. It replaces the long Days 1–34 conversations. D
   Chrome's "open this app?" prompt and stops taking clicks. Do the consent in its own tab (`context().newPage()`),
   read the code from the consent POST's JSON, and close the tab. A deterministic failure isn't a race: find what
   differs before writing a retry.
+- **Flutter + AppAuth on Android (Day 34 story 9):** `MainActivity` must NOT have `android:taskAffinity=""` (the
+  Flutter template adds it). With it, the redirect lands in another task and AppAuth logs "No stored state",
+  reporting a cancel. Debug builds log each request and sign-in step (`[api]`, `[oauth]`, `[auth]`); read those
+  before guessing.
 - **Handing off to an app from a page (Day 34 story 7):** Chrome on Android opens another app only from a tap, not
   from a script after a `fetch`. The consent page shows "Open the MeetReady app" (a plain link) whenever the
   redirect isn't http(s); don't remove it because desktop Chrome or the E2E seems fine without it.

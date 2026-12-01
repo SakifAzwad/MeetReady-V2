@@ -24,14 +24,14 @@ abstract interface class BrowserSignIn {
 /// that the redirect's `state` matches the request.
 class AppAuthBrowserSignIn implements BrowserSignIn {
   AppAuthBrowserSignIn(this._config, [FlutterAppAuth? appAuth])
-    : _appAuth = appAuth ?? FlutterAppAuth();
+      : _appAuth = appAuth ?? FlutterAppAuth();
 
   final AppConfig _config;
   final FlutterAppAuth _appAuth;
 
   @override
   Future<AuthorizationResult?> authorize() async {
-    final AuthorizationResponse? response = await _appAuth.authorize(
+    final response = await _appAuth.authorize(
       AuthorizationRequest(
         AppConfig.clientId,
         AppConfig.redirectUri,
@@ -44,8 +44,8 @@ class AppAuthBrowserSignIn implements BrowserSignIn {
         allowInsecureConnections: _config.allowInsecure,
       ),
     );
-    final code = response?.authorizationCode;
-    final verifier = response?.codeVerifier;
+    final code = response.authorizationCode;
+    final verifier = response.codeVerifier;
     if (code == null || verifier == null) return null;
     return AuthorizationResult(code: code, codeVerifier: verifier);
   }

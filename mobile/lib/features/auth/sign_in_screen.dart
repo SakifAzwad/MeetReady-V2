@@ -24,11 +24,14 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     try {
       await ref.read(authProvider.notifier).signIn();
       // Signed in: the router moves to the agenda. Cancelled: stay, no message.
-    } on OAuthRejected {
+    } on OAuthRejected catch (e) {
+      debugPrint('[auth] code exchange refused: ${e.error}');
       error = 'Sign-in didn’t go through. Please try again.';
-    } on DioException {
+    } on DioException catch (e) {
+      debugPrint('[auth] code exchange failed: ${e.type.name} ${e.response?.statusCode}');
       error = 'Can’t reach MeetReady. Check your connection and try again.';
-    } catch (_) {
+    } catch (e) {
+      debugPrint('[auth] sign-in failed: $e');
       error = 'Sign-in failed. Please try again.';
     }
     if (!mounted) return;
@@ -60,10 +63,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
               FilledButton(
                 onPressed: _busy ? null : _signIn,
                 child: _busy
-                    ? const SizedBox.square(
-                        dimension: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
+                    ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
                     : const Text('Sign in'),
               ),
               const SizedBox(height: 12),

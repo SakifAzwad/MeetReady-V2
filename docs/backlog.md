@@ -5,7 +5,7 @@ One list for everything deferred or decided against, so nothing from the reviews
 
 ## Next, in order
 
-1. **Push Day 34** (the Flutter app in `mobile/`) and check both workflows are green.
+1. **Push the last Day 34 commits** (logging, analyzer fixes) and check both workflows are green.
 2. **The Flutter host app (decided 30 Nov 2026; Sakif is applying for a job that asks for Flutter).** A companion
    app for HOSTS (not guests) in `mobile/` in this repo, Android only for now (he develops on Windows), Dart kept
    iOS-ready. Numbered like every other day (Sakif's call):

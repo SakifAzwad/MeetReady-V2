@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_appauth/flutter_appauth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -56,18 +57,25 @@ class AuthController extends AsyncNotifier<AuthStatus> {
     try {
       result = await ref.read(browserSignInProvider).authorize();
     } on FlutterAppAuthUserCancelledException {
+      debugPrint('[auth] browser closed without signing in');
       return SignInResult.cancelled; // closed the browser: not an error
+    } catch (e) {
+      debugPrint('[auth] browser sign-in failed: $e');
+      rethrow;
     }
-    if (result == null) return SignInResult.cancelled;
+    if (result == null) {
+      debugPrint('[auth] browser came back without a code');
+      return SignInResult.cancelled;
+    }
+    debugPrint('[auth] got a code; exchanging it');
 
-    final tokens = await ref
-        .read(oauthApiProvider)
-        .exchangeCode(
+    final tokens = await ref.read(oauthApiProvider).exchangeCode(
           code: result.code,
           codeVerifier: result.codeVerifier,
           now: ref.read(clockProvider)(),
         );
     await ref.read(tokenManagerProvider).startSession(tokens);
+    debugPrint('[auth] signed in');
     if (ref.mounted) state = const AsyncData(AuthStatus.signedIn);
     return SignInResult.signedIn;
   }

@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+
 import 'oauth_api.dart';
 import 'tokens.dart';
 
@@ -11,10 +13,11 @@ import 'tokens.dart';
 /// with the same refresh token, the second would be refused and the app signed
 /// out. So every caller during a refresh gets the same Future.
 class TokenManager {
-  TokenManager({required TokenStore store, required OAuthApi oauth, DateTime Function()? clock})
-    : _store = store,
-      _oauth = oauth,
-      _clock = clock ?? DateTime.now;
+  TokenManager({
+    required this._store,
+    required this._oauth,
+    DateTime Function()? clock,
+  }) : _clock = clock ?? DateTime.now;
 
   final TokenStore _store;
   final OAuthApi _oauth;
@@ -64,14 +67,15 @@ class TokenManager {
   /// A new access token. Every caller while one is running shares it.
   /// Null when the server refused (the session has ended); throws when the server
   /// couldn't be reached (the session is kept: being offline isn't signing out).
-  Future<String?> refresh() => _refreshing ??= _refresh().whenComplete(() => _refreshing = null);
+  Future<String?> refresh() =>
+      _refreshing ??= _refresh().whenComplete(() => _refreshing = null);
 
   Future<String?> _refresh() async {
     await load();
     final current = _tokens;
     final refreshToken = current?.refreshToken;
     if (current == null || refreshToken == null) {
-      await _end();
+      await _end(current == null ? 'no session to refresh' : 'no refresh token');
       return null;
     }
     try {
@@ -87,8 +91,8 @@ class TokenManager {
       _tokens = merged;
       await _store.write(merged);
       return merged.accessToken;
-    } on OAuthRejected {
-      await _end();
+    } on OAuthRejected catch (e) {
+      await _end('refresh refused: ${e.error}');
       return null;
     }
   }
@@ -105,7 +109,8 @@ class TokenManager {
     if (refreshToken != null) unawaited(_oauth.revoke(refreshToken));
   }
 
-  Future<void> _end() async {
+  Future<void> _end(String reason) async {
+    debugPrint('[auth] session ended: $reason');
     _tokens = null;
     await _store.clear();
     _ended.add(null);

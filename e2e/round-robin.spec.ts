@@ -75,7 +75,9 @@ test("round-robin: anyone's free times, one host per booking, shared in turn", a
   await first.goto(path);
   await expect(first.getByText("One of Sakif Azwad or Grace Hopper")).toBeVisible();
   await expect(first.getByText("Grace's time")).toHaveCount(0);
-  await openRoomyDay(first, 24);
+  // A WHOLE day: 9 AM–11 PM is 28 half-hour starts. With 24, today was picked at 8 AM in Dhaka, when 9:00 is
+  // inside the hour's notice and the day starts at 9:30 (Day 34 story 8).
+  await openRoomyDay(first, 28);
   await expect(first.getByText("Someone on the team is working 9 AM–11 PM your time.")).toBeVisible();
   const times = await timeButtons(first).allInnerTexts();
   expect(times).toContainEqual(expect.stringMatching(/^9:00 AM/)); // Sakif only

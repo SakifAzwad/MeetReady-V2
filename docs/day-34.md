@@ -271,3 +271,20 @@ and AppAuth gets the code. The E2E now checks the link and its address.
 **Lesson:** an end-to-end test that stops one step short of the real hand-off can't catch a failure in that
 hand-off. Browsers treat "a person did this" and "a script did this" differently for anything that leaves the
 page (popups, other apps, downloads): when the last step crosses that line, give the person something to tap.
+
+### 8. CI failed at 8 AM: the third clock-dependent test
+
+**Problem:** the push after Day 34 went red in `e2e`, in a test Day 34 didn't touch: round-robin expected a
+9:00 AM time and the first one shown was 9:30. CI ran at 8:05 in Dhaka.
+
+**What I did:** reproduced it first, on the same morning (same error, same line), then read the helper.
+`openRoomyDay(first, 24)` takes the first day with at least 24 free times. A full day for this team is 28
+(anyone free 9 AM–11 PM, every half hour). At 8:05, the hour's minimum notice makes 9:00 too soon, but today still
+has 27 times, so the helper picked today, and the "Sakif only" check for 9:00 failed. It fails every weekday
+between 8 and 10 AM Dhaka. The fix asks for 28: a whole day, which today can never be once the first time is
+gone. Three runs in a row pass at the failing time.
+
+**Lesson:** "roomy enough" is not "whole". A test that checks the FIRST time of a day must pick a day nobody has
+started yet, and the minimum it asks for should come from the hours it asserts, with the arithmetic written
+next to it. Third story of this kind (Day 31 story 5, Day 33 story 1): before trusting a date-picking helper,
+ask what it picks at the worst hour.

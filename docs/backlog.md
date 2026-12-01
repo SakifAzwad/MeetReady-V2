@@ -181,6 +181,10 @@ own resource, with an OpenAPI document generated from the Zod schemas (Day 33); 
 
 ## Known issues
 
+- **Some team E2E tests assume London is on GMT** (seen Day 34). The round-robin spec expects "9 AM–11 PM your
+  time" and 28 times a day for Sakif (Dhaka) plus Grace (London). From 28 March 2027 London is on BST (Grace's day
+  ends at 10 PM Dhaka), and it will fail. Fix before then: give Grace a zone without DST, or work the hours out in
+  the test.
 - **Team meetings booked on Day 29** (before Day 30) are in the organizer's Google Calendar without the co-hosts
   invited: attendees are sent only when the event is created, so later moves don't add them, and the co-hosts'
   emails skip the `.ics` because the booking is marked synced. Only test meetings were made that way; cancelling

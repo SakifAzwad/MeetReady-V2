@@ -407,7 +407,7 @@ Read this first in a new chat. It replaces the long Days 1–34 conversations. D
 - **Env files:** `KEY=` arrives as `""`, not missing. Optional env vars use `emptyAsUnset`.
 - **Browser scripts:** use `locale: "en-US"` when checking AM/PM text. Don't depend on "today"; pick a fixed
   day. The booking page opens on today, which runs out of times late in the host's day: E2E picks a day with
-  `openRoomyDay` (≥ 4 free times), also when rescheduling (Day 23 story: CI failed at 3 PM Dhaka). Use exact role names (`exact: true`): accessible names like "Move question 1 up" contain "Question".
+  `openRoomyDay` (≥ 4 free times), also when rescheduling (Day 23 story: CI failed at 3 PM Dhaka). A test that checks a day's FIRST time needs a WHOLE day: pass the full count (`openRoomyDay(first, 28)` in round-robin; Day 34 story 8: CI failed at 8 AM Dhaka). Use exact role names (`exact: true`): accessible names like "Move question 1 up" contain "Question".
   Empty the email outbox at the start.
 - **Rate limits are shared state.** Every E2E visitor sends its own random `x-forwarded-for` (fixtures), which the
   app trusts off Vercel; on Vercel, Vercel overwrites it. A new public endpoint gets a line in `LIMITS`.

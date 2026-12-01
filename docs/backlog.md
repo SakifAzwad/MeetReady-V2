@@ -1,11 +1,12 @@
 # Backlog: what's not built yet, and why
 
 One list for everything deferred or decided against, so nothing from the reviews gets lost. Each item says
-**why it's waiting** and **when** it fits. Updated as days are delivered (last: Day 34).
+**why it's waiting** and **when** it fits. Updated as days are delivered (last: Day 35).
 
 ## Next, in order
 
-1. **Push the last Day 34 commits** (logging, analyzer fixes) and check both workflows are green.
+1. **Check Day 35 on the phone** (the release APK from CI, installed over the laptop's release build) and that the
+   `Mobile` workflow's `apk` job is green with the signing secrets in place.
 2. **The Flutter host app (decided 30 Nov 2026; Sakif is applying for a job that asks for Flutter).** A companion
    app for HOSTS (not guests) in `mobile/` in this repo, Android only for now (he develops on Windows), Dart kept
    iOS-ready. Numbered like every other day (Sakif's call):
@@ -16,12 +17,14 @@ One list for everything deferred or decided against, so nothing from the reviews
      with `flutter_appauth` (system browser, PKCE) and the token calls in Dart; secure storage; ONE refresh at a
      time; the week agenda on the host's clock; the `mobile.yml` workflow (format, analyze, test). See
      `docs/day-34.md`.
-   - **Day 35, Flutter:** meeting details (guest, answers, AI brief labelled as AI, Meet link), cancel and no-show
-     driven by the booking's `actions`, their tests, and the APK built as a CI artifact (debug-signed; a release
-     key and Play come later).
+   - **Day 35, Flutter (done):** meeting details (guest and their own time, notes, answers, AI brief labelled as
+     AI, Join Meet), cancel and no-show driven only by the booking's `actions` (re-asked at the meeting's start and
+     end), and a signed release APK as a CI artifact (a stable upload key from secrets; Play comes later). See
+     `docs/day-35.md`.
    - **Day 36 (optional):** push notifications for new bookings (Firebase Cloud Messaging, sent from the jobs).
    - **Later, mobile:** bundle the web's fonts as TTF (the repo has only woff2); App Links (https redirect) on the
-     domain day; iOS (the Dart is iOS-ready; needs a Mac to build); an offline copy of the agenda.
+     domain day; iOS (the Dart is iOS-ready; needs a Mac to build); an offline copy of the agenda; move a booking
+     from the app and Play internal testing (both in the table below).
    - **Constraint:** Claude's cloud workspace can't download Flutter or pub.dev packages, so Flutter code is run first
      on Sakif's laptop (Windows, Flutter 3.50.1, his Samsung phone on Android 16); CI runs it after that. Each day doc
      explains the Flutter side (widgets, state, async, navigation) as carefully as the backend.
@@ -49,7 +52,8 @@ round-robin team event types: any host's free times, one host per booking, fewes
 under concurrency (Day 31); the booking assistant on team pages, searching the team's own free times, with its own
 budget per team (Day 32); a versioned REST API for the mobile app on the same OAuth server, its tokens bound to their
 own resource, with an OpenAPI document generated from the Zod schemas (Day 33); the Flutter host app's sign-in
-(system browser, PKCE, one refresh at a time) and week agenda on the host's clock (Day 34).
+(system browser, PKCE, one refresh at a time) and week agenda on the host's clock (Day 34); booking details, cancel
+and no-show driven by the server's `actions`, and a signed release APK from CI (Day 35).
 
 ## Ideas from reviews, deferred
 
@@ -113,6 +117,9 @@ own resource, with an OpenAPI document generated from the Zod schemas (Day 33); 
 | **Protected-resource metadata for the API** (RFC 9728 discovery)                    | Day 33 | The app is configured with its sign-in settings, so nothing needs to discover them. A third-party client would; the challenge would then point at it.                                                                                                                                                                                                                                                | With API keys / third-party clients                |
 | **Team event types in `/api/v1/event-types`**                                       | Day 33 | Personal ones only, like MCP's `list_event_types`. Team meetings already show in bookings.                                                                                                                                                                                                                                                                                                           | If the app needs them                              |
 | **API keys** (for a host's own scripts, not an app)                                 | Day 33 | OAuth covers apps acting for a signed-in host. Keys need hashing, a page to create and revoke them, a scope per key and their own limit.                                                                                                                                                                                                                                                             | When a host asks                                   |
+| **Move a booking from the app**                                                     | Day 35 | The API has no move endpoint: moving needs free times (`/api/slots` is the booking page's, not the API's) and a time picker on the phone. The web's Move button covers it.                                                                                                                                                                                                                           | When the app is used daily                         |
+| **Play Store internal testing** (AAB, Play App Signing)                             | Day 35 | Sideloading the CI APK works for one phone. Play needs a $25 developer account, a privacy form, an AAB build and an upload of each version; the upload key already exists (Day 35), so it's the same key.                                                                                                                                                                                            | If other people should try the app                 |
+| **Show the app's version in the app**                                               | Day 35 | Android's app info shows the version code (= the CI run number). An "About" line needs `package_info_plus`, one more plugin.                                                                                                                                                                                                                                                                         | When there are testers                             |
 | **ETags and `304 Not Modified`** on the agenda                                      | Day 33 | Saves bytes when the app refreshes an unchanged week. A week is a few KB; not worth the cache logic yet.                                                                                                                                                                                                                                                                                             | If the app polls often                             |
 
 ## Decided against

@@ -75,7 +75,7 @@ flowchart LR
   site["A host's own website<br/>(embed.js)"] -->|"iframe of /embed"| pages
   host["Host's browser"] --> pages
   claude["Claude or another<br/>MCP client"] -->|"MCP + OAuth 2.1"| mcp
-  phone["MeetReady app<br/>(Flutter, in progress)"] -->|"REST + OAuth 2.1"| rest
+  phone["MeetReady app<br/>(Flutter, Android)"] -->|"REST + OAuth 2.1"| rest
 
   subgraph app["Next.js on Vercel"]
     direction TB
@@ -286,6 +286,10 @@ Each day of the build has its own write-up with the decisions, the reasons and t
   the system browser with PKCE, keeps tokens in the Android Keystore-backed secure storage, refreshes ONE at a time
   (rotating refresh tokens work once), tells offline from signed out, and shows the week on the host's own clock
   (DST-safe). 17 Dart tests and a CI workflow for `mobile/`.
+- [Day 35: Booking details, cancel and no-show, and the APK from CI](docs/day-35.md): Flutter, part 3. A booking's
+  details with the guest's own time and the AI brief labelled, Join Meet, and cancel / no-show buttons driven only
+  by the server's `actions` (re-asked at the meeting's start and end), no optimistic updates. CI builds a signed
+  release APK on `main` with a stable upload key from secrets. 37 Dart tests.
 - [Deploying](docs/deploy.md): the runbook for Vercel + Neon (branch per preview), Google, Resend and GitHub.
 - [Backlog](docs/backlog.md): everything not built yet, with the reason and when it fits.
 - [Handoff](docs/handoff.md): one-page summary of the state, conventions and gotchas, for picking the work up fresh.

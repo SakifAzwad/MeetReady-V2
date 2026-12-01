@@ -44,6 +44,17 @@
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
         </intent>
+        <!-- Day 35: the booking screen opens Meet links (https) and the guest's
+             email (mailto) in other apps. Since Android 11 an app sees only
+             the apps it declares an interest in; url_launcher asks for these. -->
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="https"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SENDTO"/>
+            <data android:scheme="mailto"/>
+        </intent>
     </queries>
 
     

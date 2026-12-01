@@ -1,7 +1,7 @@
-# Handoff: starting a new chat (after Day 34)
+# Handoff: starting a new chat (after Day 35)
 
-Read this first in a new chat. It replaces the long Days 1–34 conversations. Details live in `docs/day-01.md` …
-`docs/day-34.md`; the plan lives in `docs/backlog.md`.
+Read this first in a new chat. It replaces the long Days 1–35 conversations. Details live in `docs/day-01.md` …
+`docs/day-35.md`; the plan lives in `docs/backlog.md`.
 
 ## Where things stand
 
@@ -300,9 +300,24 @@ Read this first in a new chat. It replaces the long Days 1–34 conversations. D
     refresh passes the refresh's error (offline), not the 401. Sign-out wipes then revokes unawaited. Agenda on the
     host's clock (`HostClock`, `timezone` package, `Day` record, `startOf` from the date: DST-safe), one
     `GET /bookings` per Monday-start week, pull to refresh, refetch on resume. Riverpod auto-retry off. Backups
-    off (`allowBackup=false` + `data_extraction_rules.xml`). Booking tap → placeholder (Day 35).
+    off (`allowBackup=false` + `data_extraction_rules.xml`).
+  - Booking details in the app (Day 35): `mobile/lib/features/booking/`. `bookingProvider` =
+    `AsyncNotifierProvider.autoDispose.family<BookingController, Booking, String>` (id only, so Day 36's
+    notifications can open one); `cancel()` / `setNoShow()` put the server's answer in `state` (no optimistic
+    updates) and invalidate `weekBookingsProvider`; a 409/404 → `invalidateSelf`. Buttons only from `actions`; the
+    screen re-asks on resume, on pull, after a 409, and by a timer at the start/end (+2 s). `Booking` repeats the
+    summary's fields (freezed can't extend). `booking_text.dart`: `guestLocalTime` ("9:00 AM for Ada, London",
+    weekday when it's another day, nothing for an unknown zone: `HostClock.knows`), `cancelledLine`, `hostsLine`.
+    Cancel dialog answers `({String? reason})?` (null = kept), reason ≤ 500 like the server. Join Meet / email via
+    `url_launcher` (`externalApplication`) behind `openLinkProvider`; manifest `<queries>` for https + mailto.
+    `parseHexColor` in `lib/core/color.dart`. CI: `apk` job in `mobile.yml` (needs check; `main` +
+    `workflow_dispatch`): release, `--target-platform android-arm64`, `--build-number run_number`, artifact
+    `meetready-apk-N` (14 days). Signed with the upload key: Gradle reads `android/key.properties` (debug key
+    without it); CI writes it from secrets `ANDROID_KEYSTORE_BASE64` + `ANDROID_KEYSTORE_PASSWORD` (alias
+    `upload`, PKCS12, one password) and FAILS without them. Keystore: `%USERPROFILE%\meetready-upload.jks` on
+    Sakif's laptop, backed up.
 - **Numbers:** 931 unit tests (+ 14 race tests on real Postgres) + 60 E2E tests + 6 smoke tests + 16 evals (16/16 on
-  Groq, Sakif, after Day 32) + 17 Flutter tests (Day 34); typecheck, lint, format, `drizzle-kit check` and build all green. 18 migrations
+  Groq, Sakif, after Day 32) + 37 Flutter tests (Day 35); typecheck, lint, format, `drizzle-kit check` and build all green. 18 migrations
   (0000–0017).
 - **Live:** <https://meetreadyv2.vercel.app> (Vercel project `meetreadyv2`), demo booking page
   `/sakifazwad18/intro`. Neon project `meetready`, AWS US East 1, Postgres 18; a branch per preview. Set up with
@@ -312,12 +327,12 @@ Read this first in a new chat. It replaces the long Days 1–34 conversations. D
 
 ## Next (from `docs/backlog.md`)
 
-1. **Day 34 is done and checked on the phone** (story 9 has the last fix). Push any remaining Day 34 commits
-   and check both workflows (`CI`, `Mobile`) are green.
-2. **Next: Day 35**, booking details, cancel and no-show (driven by the booking's `actions`), and the APK as a CI
-   artifact (then Day 36 push notifications, optional). Days are numbered as usual, not A/B/C (Sakif's call).
-   Propose the plan with open questions first. Flutter runs on Sakif's Windows laptop (his Samsung phone,
-   Android 16); code against his `pubspec.lock`, and ask for any file you'd otherwise guess.
+1. **Day 35 is written, not yet run on the phone.** Its first run (analyze, test, a local release build, the
+   signing secrets, the CI APK) may bring fixes; add them as stories in `docs/day-35.md`.
+2. **Next: Day 36 (optional)**, push notifications for new bookings (Firebase Cloud Messaging, sent from the
+   jobs; the details screen already opens by id), or pick from the backlog. Days are numbered as usual, not A/B/C
+   (Sakif's call). Propose the plan with open questions first. Flutter runs on Sakif's Windows laptop (his Samsung
+   phone, Android 16); code against his `pubspec.lock`, and ask for any file you'd otherwise guess.
 3. Email: Resend's test sender only reaches Sakif's own address until he buys a domain (planned).
 
 ## How Sakif works
@@ -357,7 +372,7 @@ Read this first in a new chat. It replaces the long Days 1–34 conversations. D
   - MCP (Day 21): `@modelcontextprotocol/server` v2 (`@modelcontextprotocol/client` in E2E only); OAuth from Better
     Auth's `@better-auth/mcp` + `@better-auth/cimd` (all `@better-auth/*` at the same version as `better-auth`).
   - Flutter 3.50.1 in `mobile/` (Day 34): Riverpod 3, go_router 18, dio 5, flutter_appauth 13,
-    flutter_secure_storage 11, freezed 4, timezone. Commands in `mobile/README.md`; CI `.github/workflows/mobile.yml`.
+    flutter_secure_storage 11, freezed 4, timezone, url_launcher 6 (Day 35). Commands in `mobile/README.md`; CI `.github/workflows/mobile.yml`.
 - **Commands:** `npm test` (PGlite; set `TEST_DATABASE_URL` to also run the race tests on real Postgres),
   `npm run test:e2e` (Playwright; needs Postgres on :5432, wipes `meetready_e2e`; `E2E_SKIP_BUILD=1`,
   `E2E_BROWSER_CHANNEL=chrome`),
@@ -552,6 +567,12 @@ Read this first in a new chat. It replaces the long Days 1–34 conversations. D
 - **Handing off to an app from a page (Day 34 story 7):** Chrome on Android opens another app only from a tap, not
   from a script after a `fetch`. The consent page shows "Open the MeetReady app" (a plain link) whenever the
   redirect isn't http(s); don't remove it because desktop Chrome or the E2E seems fine without it.
+- **The app follows `actions`, never its own copy of the rules (Day 35).** A flag is true when fetched: re-ask at
+  the moments it can change (start, end, resume, after a 409) rather than comparing times in Dart. No optimistic
+  updates for anything that emails someone.
+- **Android updates need the same signing key (Day 35).** CI APKs are signed with the upload key from secrets; a
+  missing secret fails the job (a throwaway key would block every later update). A laptop `flutter run` (debug key)
+  ↔ CI APK switch needs one uninstall.
 - **`EventInfo.team` routes the widget's requests** (`ownerOf` → `/api/slots?team=…`) as well as naming the host:
   never drop it to change wording. A one-host team meeting (round-robin) keeps `team` and is named by its host
   (`bookingEventInfo`, `shortName`). "Has co-hosts" is `coHosts.length > 0`, not `team !== null` (Day 31 story 6).

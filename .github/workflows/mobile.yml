@@ -2,12 +2,14 @@ name: Mobile
 
 # Day 34: the Flutter app's checks. Only when mobile/ (or this file) changes,
 # so a web-only push doesn't spend minutes installing Flutter.
+# Day 35: on main (and when run by hand), the APK too, as a download.
 on:
   pull_request:
     paths: ["mobile/**", ".github/workflows/mobile.yml"]
   push:
     branches: [main]
     paths: ["mobile/**", ".github/workflows/mobile.yml"]
+  workflow_dispatch:
 
 concurrency:
   group: mobile-${{ github.ref }}
@@ -38,3 +40,67 @@ jobs:
       - run: dart run build_runner build --delete-conflicting-outputs
       - run: flutter analyze
       - run: flutter test
+
+  # Day 35: the installable app, built only after the checks pass, on main and on
+  # manual runs (Actions → Mobile → Run workflow). PRs get the checks only.
+  apk:
+    needs: check
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v6
+      # Gradle needs a JDK; pinned rather than whatever the runner has today.
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+          cache-dependency-path: |
+            mobile/android/*.gradle*
+            mobile/android/app/*.gradle*
+            mobile/android/gradle/wrapper/gradle-wrapper.properties
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.1
+          channel: stable
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - run: dart run build_runner build --delete-conflicting-outputs
+      # The release key, from two secrets (docs/day-35.md, "Signing"). Without
+      # them the build would quietly use this runner's throwaway debug key, and
+      # the APK couldn't be installed over the previous one: fail instead.
+      - name: Write the signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::error::Add the ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD secrets (docs/day-35.md)."
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
+          {
+            echo "storeFile=upload-keystore.jks"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=upload"
+            echo "keyPassword=$KEYSTORE_PASSWORD"
+          } > android/key.properties
+      # arm64 only: Sakif's phone, and nearly every Android phone of recent years;
+      # about a third of the size of the all-ABI APK (a 32-bit phone would need
+      # `android-arm` added). The run number is the
+      # versionCode, so each APK installs over the last and names its run.
+      - run: >-
+          flutter build apk --release
+          --target-platform android-arm64
+          --build-number ${{ github.run_number }}
+      - run: mv build/app/outputs/flutter-apk/app-release.apk build/meetready-${{ github.run_number }}.apk
+      - uses: actions/upload-artifact@v5
+        with:
+          name: meetready-apk-${{ github.run_number }}
+          path: mobile/build/meetready-${{ github.run_number }}.apk
+          if-no-files-found: error
+          retention-days: 14

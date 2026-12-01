@@ -31,6 +31,11 @@ class HostClock {
     return zones[name] ?? tz.UTC;
   }
 
+  /// Whether the bundled database has this zone. HostClock itself falls back to
+  /// UTC for an unknown name; a caller that must not show a wrong time (the
+  /// guest's local time, Day 35) asks first and shows nothing instead.
+  static bool knows(String name) => tz.timeZoneDatabase.locations.containsKey(name);
+
   /// An instant on the host's clock. Its hour, day etc. are the host's.
   tz.TZDateTime toLocal(DateTime instant) => tz.TZDateTime.from(instant, location);
 

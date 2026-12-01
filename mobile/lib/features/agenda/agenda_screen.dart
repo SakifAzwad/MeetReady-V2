@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/color.dart';
 import '../../core/http/problem.dart';
 import '../../core/providers.dart';
 import '../../core/time.dart';
@@ -321,7 +322,9 @@ class _BookingTile extends StatelessWidget {
         width: 4,
         height: 40,
         decoration: BoxDecoration(
-          color: cancelled ? theme.disabledColor : _parseColor(b.color, theme.colorScheme.primary),
+          color: cancelled
+              ? theme.disabledColor
+              : parseHexColor(b.color, theme.colorScheme.primary),
           borderRadius: BorderRadius.circular(2),
         ),
       ),
@@ -335,15 +338,6 @@ class _BookingTile extends StatelessWidget {
       onTap: () => context.go('/bookings/${b.id}'),
     );
   }
-}
-
-/// "#1d2540" → Color. Anything else gets the fallback: a bad colour from the
-/// server shouldn't break the list.
-Color _parseColor(String hex, Color fallback) {
-  final value = hex.length == 7 && hex.startsWith('#')
-      ? int.tryParse(hex.substring(1), radix: 16)
-      : null;
-  return value == null ? fallback : Color(0xFF000000 | value);
 }
 
 /// Pull-to-refresh needs something scrollable, even when there's no list.

@@ -1,7 +1,8 @@
 # MeetReady for hosts (Flutter)
 
-The host's companion app: sign in with MeetReady, see your bookings on your own clock. Android for now. It talks to
-the web app's REST API ([docs/api.md](../docs/api.md)); how and why it's built: [docs/day-34.md](../docs/day-34.md).
+The host's companion app: sign in with MeetReady, see your bookings on your own clock, open one, join it, cancel it
+or mark a no-show. Android for now. It talks to the web app's REST API ([docs/api.md](../docs/api.md)); how and why
+it's built: [docs/day-34.md](../docs/day-34.md) and [docs/day-35.md](../docs/day-35.md).
 
 ## Run it
 
@@ -21,6 +22,27 @@ adb reverse tcp:3000 tcp:3000      # the phone's localhost:3000 is the laptop's
 flutter run --dart-define=API_BASE=http://localhost:3000
 ```
 
+## Install the latest build (no laptop needed)
+
+Every push to `main` that touches `mobile/` builds a signed release APK (Day 35). On GitHub: **Actions → Mobile →**
+the latest run → **Artifacts → meetready-apk-N**, unzip, and open the `.apk` on the phone (allow installs from that
+app once). Each one installs over the last: same key, higher version code. Kept 14 days; **Run workflow** on the
+Mobile page builds one by hand.
+
+A build from the laptop (`flutter run`, debug) is signed with the laptop's debug key, so switching between it and a
+CI build needs one uninstall (`adb uninstall io.github.sakifazwad.meetready`) and a new sign-in.
+
+## Release builds and signing
+
+Release builds are signed with the upload key named in `android/key.properties` (gitignored; without it they use
+the debug key). CI writes that file from the `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD` secrets and
+fails without them. Making the key and the secrets: [docs/day-35.md](../docs/day-35.md), "Signing".
+
+```powershell
+flutter build apk --release --target-platform android-arm64
+adb install -r build\app\outputs\flutter-apk\app-release.apk
+```
+
 ## Check it
 
 ```powershell
@@ -36,6 +58,7 @@ CI runs the same (`.github/workflows/mobile.yml`) when anything in `mobile/` cha
 - `lib/core/`: config, the HTTP client and its auth interceptor, API problems, the host's clock.
 - `lib/features/auth/`: tokens, secure storage, the OAuth calls, sign-in.
 - `lib/features/agenda/`: models, the repository, providers, the agenda screen.
+- `lib/features/booking/`: one booking's details, cancel and no-show (Day 35).
 - `lib/app/`: the router (one auth redirect) and the theme.
 
 Debug builds print one line per request and sign-in step (`[api]`, `[oauth]`, `[auth]`), never tokens.

@@ -3,7 +3,6 @@ import { z } from "zod";
 import { bookings, user } from "@/db/schema";
 import type { Database } from "@/db/types";
 import { formatTime } from "@/lib/scheduling/calendar";
-import type { Slot } from "@/lib/scheduling/generate-slots";
 import type { Interval } from "@/lib/scheduling/intervals";
 import {
   addDaysToKey,
@@ -12,7 +11,6 @@ import {
   wallTimeToInstant,
   type DateKey,
 } from "@/lib/scheduling/time";
-import { subtractInterval } from "@/lib/scheduling/intervals";
 import { guestDetailsSchema } from "@/lib/validation/booking";
 import { MCP_SCOPES } from "@/lib/mcp";
 import { tryAgainIn } from "@/lib/rate-limit-text";
@@ -20,17 +18,10 @@ import { formatAnswer } from "@/lib/validation/questions";
 import { LOCATION_LABELS } from "@/lib/validation/event-type";
 import { findTimesInput, isRealDate, parseSearch, withinTimeOfDay } from "../ai/assistant";
 import { cleanText } from "../ai/brief";
-import {
-  busyLoadRange,
-  createBooking,
-  eventTypeForBooking,
-  getBookableSlots,
-  getPublicEventType,
-  type EventHost,
-  type PublicEventType,
-} from "../booking";
+import { createBooking, eventTypeForBooking, getPublicEventType, type PublicEventType } from "../booking";
 import type { ExternalBusy } from "../calendar/busy";
 import { listEventTypes } from "../event-types";
+import { findFreeTimes } from "../free-times";
 import {
   cancelBookingAsHost,
   getHostBooking,
@@ -216,23 +207,24 @@ export async function findFreeTimesTool(
     start: wallTimeToInstant(search.from, "00:00", search.timeZone),
     end: wallTimeToInstant(addDaysToKey(search.to, 1), "00:00", search.timeZone),
   };
-  let slots: Slot[];
-  try {
-    // The booking page's own slots: rules, bookings, buffers, Google Calendar (every host's, Day 30).
-    let externalBusy = await hostsBusy(deps, eventType.hosts, busyLoadRange(range));
-    if (moving) externalBusy = subtractInterval(externalBusy, { start: moving.startsAt, end: moving.endsAt });
-    slots = withinTimeOfDay(
-      await getBookableSlots(deps.db, eventType, range, now, {
-        externalBusy,
-        ...(moving ? { excludeBookingId: moving.id } : {}),
-      }),
-      search,
-    );
-  } catch {
+  // Day 39: the booking page's own free times, through the same function (free-times.ts): rules, bookings,
+  // buffers, every host's Google Calendar (Day 30), and the moved booking's own time freed.
+  // Any failure reading Google (not only CalendarUnavailableError) gets the same answer, as before Day 39:
+  // the assistant tells the host to try again rather than showing times that may be busy.
+  const free = await findFreeTimes(
+    deps.db,
+    calendarOf(deps),
+    eventType,
+    range,
+    now,
+    moving ? { moving } : {},
+  ).catch(() => ({ ok: false }) as const);
+  if (!free.ok) {
     return fail(
       "Your Google Calendar can't be read right now, so free times can't be checked. Try again soon.",
     );
   }
+  const slots = withinTimeOfDay(free.slots, search);
 
   const days = new Map<DateKey, string[]>();
   for (const slot of slots.slice(0, MAX_LISTED_TIMES)) {
@@ -313,10 +305,36 @@ function teamFields(b: HostBookingRow, userId: string) {
 }
 
 /** Day 30: everyone's Google busy times, for a team meeting's hosts (one host for a personal booking). */
-async function hostsBusy(deps: McpDeps, hosts: readonly EventHost[], range: Interval): Promise<Interval[]> {
-  const all: Interval[] = [];
-  for (const h of hosts) all.push(...(await deps.busyTimes(h.id, range)));
-  return all;
+/** The tools' Google reader, in the shape the shared booking functions take (cached reads). */
+function calendarOf(deps: McpDeps): ExternalBusy {
+  return { busyTimes: (hostId, range) => deps.busyTimes(hostId, range) };
+}
+
+/**
+ * Is `start` a free time right now, by the booking page's own rules (Day 39: findFreeTimes)? Null when Google
+ * can't be read. Moving a booking: pass it, so its own time doesn't block the new one.
+ */
+async function isFree(
+  deps: McpDeps,
+  eventType: PublicEventType,
+  start: Date,
+  now: Date,
+  moving?: { id: string; startsAt: Date; endsAt: Date },
+): Promise<boolean | null> {
+  const window = { start, end: new Date(start.getTime() + 60_000) };
+  try {
+    const free = await findFreeTimes(
+      deps.db,
+      calendarOf(deps),
+      eventType,
+      window,
+      now,
+      moving ? { moving } : {},
+    );
+    return free.ok ? free.slots.some((s) => s.start.getTime() === start.getTime()) : null;
+  } catch {
+    return null;
+  }
 }
 
 // ─── get_booking ────────────────────────────────────────────────────────────────
@@ -454,13 +472,8 @@ export async function bookMeetingTool(
 
   // Is it free right now? Checked before asking the host, so they're never asked to approve a time that
   // can't be booked. (createBooking checks again, under the lock, with Google read live.)
-  const window = { start: startsAt, end: new Date(startsAt.getTime() + 60_000) };
-  let free: boolean;
-  try {
-    const externalBusy = await deps.busyTimes(caller.userId, busyLoadRange(window));
-    const slots = await getBookableSlots(deps.db, eventType, window, now, { externalBusy });
-    free = slots.some((s) => s.start.getTime() === startsAt.getTime());
-  } catch {
+  const free = await isFree(deps, eventType, startsAt, now);
+  if (free === null) {
     return fail(
       "Your Google Calendar can't be read right now, so the time can't be checked. Try again soon.",
     );
@@ -735,17 +748,8 @@ export async function rescheduleBookingTool(
 
   // Is the new time free, not counting the booking itself? Checked before asking (createBooking's twin,
   // rescheduleBookingAsHost, checks again under the lock with Google read live).
-  const window = { start: newStart, end: new Date(newStart.getTime() + 60_000) };
-  let free: boolean;
-  try {
-    const busy = await hostsBusy(deps, eventType.hosts, busyLoadRange(window));
-    const externalBusy = subtractInterval(busy, { start: b.startsAt, end: b.endsAt });
-    const slots = await getBookableSlots(deps.db, eventType, window, now, {
-      externalBusy,
-      excludeBookingId: b.id,
-    });
-    free = slots.some((s) => s.start.getTime() === newStart.getTime());
-  } catch {
+  const free = await isFree(deps, eventType, newStart, now, b);
+  if (free === null) {
     return fail(
       "Your Google Calendar can't be read right now, so the time can't be checked. Try again soon.",
     );

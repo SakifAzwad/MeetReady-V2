@@ -987,6 +987,21 @@ A tag `mobile-vX.Y.Z` publishes the signed APK as a GitHub Release (`.github/wor
 `git push --delete origin mobile-v1.0.0` and `git tag -d mobile-v1.0.0`. After it's published, an immutable
 release's tag can't be deleted or reused: fix it in the next version instead.
 
+## 29. Moving bookings over the API, added on Day 39
+
+Nothing to set: no migration, no environment variable. The app's Move screen (Day 40) uses it; until then, check it
+with Bruno (`docs/api.md`, "Trying it with Bruno"). About 5 minutes.
+
+1. **Deploy** (push Day 39). The booking page's free times now come from the same function as the API's, so first
+   open `/sakifazwad18/intro` in a private window: the times show as before.
+2. **A test booking:** book yourself on `/sakifazwad18/intro`, with your own email, a day or two ahead.
+3. **Bruno**, environment **Production**: **Bookings this week** (keeps its id), then **Free times**: `200`, a list
+   of `slots` that includes the booking's own time; **Move booking**: `200`, the booking at the first free time.
+4. **What follows:** your inbox gets "Rescheduled: …" ("Sakif moved your meeting", from the guest side); your Google
+   Calendar event moves. No notification on your phone (you moved it yourself).
+5. **Send Move booking again:** `200`, and no second email.
+6. Cancel the test booking.
+
 ## Afterwards: how a change ships
 
 1. Push a branch → CI runs (unit + E2E) → Vercel builds a **preview** on its own database branch → try it.

@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { bookingHosts, bookings, user, webhookEndpoints } from "@/db/schema";
 import type { Database } from "@/db/types";
 import { EVENT_TYPE_DEFAULTS, eventTypeSchema, type EventTypeInput } from "@/lib/validation/event-type";
@@ -37,6 +37,7 @@ import {
 import { acceptInvite, createInvite, createTeam, leaveTeam } from "./teams";
 import { queueBookingDeliveries } from "./webhooks/deliveries";
 import { findFreeTimesTool, listBookingsTool, rescheduleBookingTool, type McpDeps } from "./mcp/tools";
+import { listFreeTimes, moveBookingTo, type ApiDeps } from "./api/handlers";
 
 /*
  * Day 29: collective team event types, on a real (in-memory) Postgres.
@@ -366,6 +367,50 @@ describe("Day 30: team meetings for every host", () => {
       ok: false,
       error: "not_changeable",
     });
+  });
+
+  it("Day 39: the app's free times and move work for a co-host, on every host's hours", async () => {
+    const r = await book("09:00");
+    const id = r.booking.id;
+    const deps: ApiDeps = {
+      db,
+      appUrl: "https://meetready.test",
+      now: () => NOW,
+      calendar: { busyTimes: async () => [] },
+      onChanged: vi.fn(),
+    };
+    const as = (userId: string) => ({
+      userId,
+      clientId: "meetready-mobile",
+      scopes: new Set(["bookings:read", "bookings:write"]),
+    });
+    const range = { from: DAY.start, to: DAY.end };
+
+    // Grace (London) sees the times when BOTH hosts work, the meeting's own 09:00 among them.
+    const free = await listFreeTimes(deps, as("grace"), id, range);
+    expect(free.ok && free.data.slots.map((s) => hhmm(new Date(s.start)))).toEqual([
+      "09:00",
+      "09:30",
+      "10:00",
+      "10:30",
+    ]);
+    // Linus is in the team but not in this meeting: it doesn't exist for him.
+    expect(await listFreeTimes(deps, as("linus"), id, range)).toMatchObject({ ok: false, code: "not_found" });
+    expect(await moveBookingTo(deps, as("linus"), id, utc("10:00"))).toMatchObject({ code: "not_found" });
+
+    const moved = await moveBookingTo(deps, as("grace"), id, utc("10:00"));
+    expect(moved).toMatchObject({ ok: true, data: { start: "2026-12-07T10:00:00.000Z" } });
+    expect(await hostRows(id)).toEqual(
+      expect.arrayContaining([
+        ["ada", "10:00"],
+        ["grace", "10:00"],
+      ]),
+    );
+    expect(await getBookingDetails(db, id)).toMatchObject({
+      rescheduledBy: "host",
+      changedByHostId: "grace",
+    });
+    expect(deps.onChanged).toHaveBeenCalledOnce();
   });
 
   it("any host may move or cancel it, and who did is recorded; a team member who isn't in it can't", async () => {

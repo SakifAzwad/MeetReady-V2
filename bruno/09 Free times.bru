@@ -1,0 +1,35 @@
+meta {
+  name: Free times
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{baseUrl}}/api/v1/bookings/{{bookingId}}/free-times?from={{from}}&to={{to}}
+  body: none
+  auth: inherit
+}
+
+params:query {
+  from: {{from}}
+  to: {{to}}
+}
+
+script:pre-request {
+  // Day 39: the next 7 days from now, as UTC instants (the app asks a Monday-start week on the host's clock).
+  const start = new Date();
+  const end = new Date(start.getTime() + 7 * 24 * 60 * 60 * 1000);
+  bru.setVar("from", start.toISOString());
+  bru.setVar("to", end.toISOString());
+}
+
+script:post-response {
+  // Keep the first free time for Move booking.
+  const first = res.body?.slots?.[0];
+  if (first) bru.setEnvVar("moveTo", first.start);
+}
+
+docs {
+  Where the booking from "Bookings this week" can move to: its own time is free again, other meetings and
+  Google Calendar aren't. 409 if it's cancelled, started, or its meeting type is switched off.
+}

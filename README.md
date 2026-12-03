@@ -345,6 +345,10 @@ Each day of the build has its own write-up with the decisions, the reasons and t
   (four specs would have failed from 28 March), the release job pins the signing certificate, and notification
   errors name Google's reason (`PERMISSION_DENIED: SERVICE_DISABLED`), code words only. Plus why a "leaked" Firebase
   key gets restricted, not rotated.
+- [Day 39: Moving a booking over the API](docs/day-39.md): the server half of the app's 1.1.0. Free times for a
+  move and a repeat-safe move endpoint (a retry after a lost answer emails nobody twice), with error codes the app
+  acts on. Three copies of the free-times logic (booking page, booking assistant, MCP) merged into one function
+  first, so the app's didn't become a fourth.
 - [Deploying](docs/deploy.md): the runbook for Vercel + Neon (branch per preview), Google, Resend and GitHub.
 - [Backlog](docs/backlog.md): everything not built yet, with the reason and when it fits.
 - [Handoff](docs/handoff.md): one-page summary of the state, conventions and gotchas, for picking the work up fresh.

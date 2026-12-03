@@ -1,13 +1,16 @@
 # Backlog: what's not built yet, and why
 
 One list for everything deferred or decided against, so nothing from the reviews gets lost. Each item says
-**why it's waiting** and **when** it fits. Updated as days are delivered (last: Day 38).
+**why it's waiting** and **when** it fits. Updated as days are delivered (last: Day 39).
 
 ## Next, in order
 
-1. **Day 38 is done** (cleanup, no app changes): team E2E specs on a zone without summer time, the release job pins
-   the signing certificate, FCM reports name Google's reason. **Next: 1.0.1**, the app's next feature (Sakif's
-   lean: move a booking from the app) with the version shown in the app, released with the pinned key.
+1. **1.1.0 = moving a booking from the app, in two days (Sakif's call, 3 Dec 2026).** **Day 39 (done): the server:**
+   `GET /bookings/{id}/free-times`, `POST /bookings/{id}/move`, `actions.move`, and one `findFreeTimes` for every
+   screen. **Next: Day 40, the app:** a Move button (from `actions.move`), a Move screen (week strip like the
+   agenda, a week of free times per request, the new time on both clocks in the confirm dialog), the ⋮ menu with
+   **About MeetReady** (version via `package_info_plus`, licenses, privacy) and **Sign out**, then the 1.1.0 release
+   (a feature, so 1.1.0, not 1.0.1). Same rules as the web Move (hours, notice, buffers).
 2. **The Flutter host app (decided 30 Nov 2026; Sakif is applying for a job that asks for Flutter).** A companion
    app for HOSTS (not guests) in `mobile/` in this repo, Android only for now (he develops on Windows), Dart kept
    iOS-ready. Numbered like every other day (Sakif's call):
@@ -63,7 +66,8 @@ and no-show driven by the server's `actions`, and a signed release APK from CI (
 booking changes, through Firebase Cloud Messaging from the booking's job (Day 36); the app's first release, 1.0.0,
 published by CI from a tag with signed build provenance as an immutable GitHub Release, and the app in the README
 and on the landing page (Day 37); team E2E specs on a timezone without summer time, the signing certificate pinned in
-the release job, and Google's reason in FCM error reports (Day 38).
+the release job, and Google's reason in FCM error reports (Day 38); moving a booking over the API (free times and a repeat-safe
+move) with one free-times function for every screen (Day 39).
 
 ## Ideas from reviews, deferred
 
@@ -127,9 +131,7 @@ the release job, and Google's reason in FCM error reports (Day 38).
 | **Protected-resource metadata for the API** (RFC 9728 discovery)                    | Day 33 | The app is configured with its sign-in settings, so nothing needs to discover them. A third-party client would; the challenge would then point at it.                                                                                                                                                                                                                                                                                                                           | With API keys / third-party clients                |
 | **Team event types in `/api/v1/event-types`**                                       | Day 33 | Personal ones only, like MCP's `list_event_types`. Team meetings already show in bookings.                                                                                                                                                                                                                                                                                                                                                                                      | If the app needs them                              |
 | **API keys** (for a host's own scripts, not an app)                                 | Day 33 | OAuth covers apps acting for a signed-in host. Keys need hashing, a page to create and revoke them, a scope per key and their own limit.                                                                                                                                                                                                                                                                                                                                        | When a host asks                                   |
-| **Move a booking from the app**                                                     | Day 35 | The API has no move endpoint: moving needs free times (`/api/slots` is the booking page's, not the API's) and a time picker on the phone. The web's Move button covers it.                                                                                                                                                                                                                                                                                                      | When the app is used daily                         |
 | **Play Store internal testing** (AAB, Play App Signing)                             | Day 35 | Sideloading the CI APK works for one phone. Play needs a $25 developer account, a privacy form, an AAB build and an upload of each version; the upload key already exists (Day 35), so it's the same key.                                                                                                                                                                                                                                                                       | If other people should try the app                 |
-| **Show the app's version in the app**                                               | Day 35 | Android's app info shows the version code (= the CI run number). An "About" line needs `package_info_plus`, one more plugin. Sakif's call (Day 38): in 1.0.1, with the next app feature.                                                                                                                                                                                                                                                                                        | 1.0.1                                              |
 | **Notification channels per kind** (new / moved / cancelled)                        | Day 36 | Every notification uses FCM's default channel, so Android's settings can only turn them all on or off. Channels need creating on the phone (`flutter_local_notifications` or a few lines of Kotlin) and a `channel_id` per message.                                                                                                                                                                                                                                             | When a host wants only some                        |
 | **Notification settings in the app** (which changes, quiet hours)                   | Day 36 | Android's own settings turn notifications off per app. Choosing kinds needs channels (above) or a per-device preference on the server, read by the push step.                                                                                                                                                                                                                                                                                                                   | With channels                                      |
 | **Open the tapped booking after signing in**                                        | Day 36 | A tap while signed out goes to sign-in, then the agenda (Sakif's call: simple). Remembering the target means holding a pending location through the redirect.                                                                                                                                                                                                                                                                                                                   | If it comes up                                     |

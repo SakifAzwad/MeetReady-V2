@@ -30,3 +30,9 @@ export const MOBILE_CLIENT = {
 
 /** Bookings asked for in one request cover at most this many days (the app asks for a day or a week). */
 export const MAX_RANGE_DAYS = 42;
+
+/**
+ * Day 39: free times for a move, per request (the app asks a week at a time). Each request works out every
+ * host's availability and reads their Google Calendars: 14 days is MCP's find_free_times cap too.
+ */
+export const MAX_FREE_TIMES_DAYS = 14;

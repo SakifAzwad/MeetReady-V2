@@ -1,0 +1,23 @@
+meta {
+  name: Move booking
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/api/v1/bookings/{{bookingId}}/move
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "start": "{{moveTo}}"
+  }
+}
+
+docs {
+  Really moves the meeting and emails the guest the new time. Use a test booking.
+  Sending it twice is safe: the second answers 200 with the booking where it is, and emails nobody.
+  409 slot_unavailable: the time was taken meanwhile; send Free times again.
+}

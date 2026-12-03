@@ -2,15 +2,9 @@ import type { LanguageModel } from "ai";
 import { aiCalls } from "@/db/schema";
 import type { Database } from "@/db/types";
 import type { Interval } from "@/lib/scheduling/intervals";
-import {
-  busyByHost,
-  busyLoadRange,
-  getBookingCalendar,
-  hostsBusyTimes,
-  resolveEventType,
-  type PublicEventType,
-} from "../booking";
+import { resolveEventType, type PublicEventType } from "../booking";
 import type { ExternalBusy } from "../calendar/busy";
+import { findFreeTimes } from "../free-times";
 import type { LimitResult } from "../rate-limit/limits";
 import { runAssistant } from "./assistant";
 
@@ -104,23 +98,13 @@ export async function askAssistant(deps: AskDeps, input: AskInput, now: Date): P
 }
 
 /**
- * The same slots the times grid shows (/api/slots): rules, bookings, buffers, and Google Calendar. Day 32:
- * every host's, the way the team's own page reads them. Collective needs all of them, so one calendar that
- * can't be read throws (the tool tells the guest to try again); round-robin leaves that host out, and throws
- * only when nobody can be read.
+ * The same slots the times grid shows (/api/slots), through the same function (Day 39: free-times.ts): rules,
+ * bookings, buffers, and every host's Google Calendar (Day 32). Collective needs all of them, round-robin
+ * leaves an unreadable host out; with nothing readable it throws, and the tool tells the guest to try again.
  */
 async function findSlots(deps: AskDeps, eventType: PublicEventType, range: Interval, now: Date) {
   const calendar: ExternalBusy = { busyTimes: (hostId, r) => deps.busyTimes(hostId, r) };
-  const load = busyLoadRange(range);
-  if (eventType.kind === "round_robin") {
-    const { byHost, readable } = await busyByHost(calendar, eventType.hosts, load, "cached");
-    if (readable.length === 0) throw new Error("No host's calendar can be read");
-    return (
-      await getBookingCalendar(deps.db, { ...eventType, hosts: readable }, range, now, {
-        externalBusyByHost: byHost,
-      })
-    ).slots;
-  }
-  const externalBusy = await hostsBusyTimes(calendar, eventType.hosts, load, "cached");
-  return (await getBookingCalendar(deps.db, eventType, range, now, { externalBusy })).slots;
+  const free = await findFreeTimes(deps.db, calendar, eventType, range, now);
+  if (!free.ok) throw new Error("The hosts' calendars can't be read");
+  return free.slots;
 }

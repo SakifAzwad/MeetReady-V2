@@ -2,17 +2,30 @@ import { eq } from "drizzle-orm";
 import { user } from "@/db/schema";
 import type { Database } from "@/db/types";
 import { formatAnswer } from "@/lib/validation/questions";
+import { eventTypeForBooking } from "@/server/booking";
+import type { ExternalBusy } from "@/server/calendar/busy";
 import { listEventTypes } from "@/server/event-types";
+import { findFreeTimes } from "@/server/free-times";
 import {
   cancelBookingAsHost,
   getHostBooking,
+  getHostBookingDetails,
   listHostBookingsInRange,
+  rescheduleBookingAsHost,
   setNoShow,
   type HostBookingRow,
 } from "@/server/manage-booking";
 import type { BookingChangeNotice } from "@/server/mcp/tools";
 import { registerDevice, removeDevice } from "@/server/push/devices";
-import type { ApiBooking, ApiDevice, ApiEventType, BookingSummary, Me, ProblemCode } from "./schemas";
+import type {
+  ApiBooking,
+  ApiDevice,
+  ApiEventType,
+  ApiFreeTimes,
+  BookingSummary,
+  Me,
+  ProblemCode,
+} from "./schemas";
 import type { ApiCaller } from "./types";
 
 /*
@@ -31,8 +44,10 @@ export type ApiDeps = {
   /** The public origin, for booking links. */
   appUrl: string;
   now: () => Date;
-  /** After a cancel: the background job (Google Calendar, then the guest's email). */
+  /** After a cancel or a move: the background job (Google Calendar, then the emails and notifications). */
   onChanged?: (change: BookingChangeNotice) => void;
+  /** Day 39: the hosts' Google Calendars, for free times (cached) and moves (read live, fail closed). */
+  calendar: ExternalBusy;
 };
 
 export type Outcome<T> =
@@ -40,6 +55,27 @@ export type Outcome<T> =
   | { ok: false; code: ProblemCode; detail: string; errors?: { path: string; message: string }[] };
 
 const notFound = { ok: false, code: "not_found", detail: "No booking with that id." } as const;
+
+const notChangeable = (detail: string) => ({ ok: false, code: "not_changeable", detail }) as const;
+
+const calendarUnavailable = {
+  ok: false,
+  code: "calendar_unavailable",
+  detail: "A host's Google Calendar can't be read right now, so times can't be checked. Try again soon.",
+} as const;
+
+/**
+ * Day 39: why a booking can't move now, or null. The same rules as the move itself (moveBooking re-checks them
+ * under the lock) and the web's Move page: confirmed, and not started.
+ */
+function whyNotMovable(b: { status: "confirmed" | "cancelled"; startsAt: Date }, now: Date): string | null {
+  if (b.status === "cancelled") return "The meeting was cancelled, so it can't be moved.";
+  if (b.startsAt <= now) return "The meeting has started or is over, so it can't be moved.";
+  return null;
+}
+
+const switchedOff = (title: string) =>
+  notChangeable(`"${title}" is switched off, so its meetings can't be moved. Switch it on first.`);
 
 /** The most bookings one list returns (42 days of a busy calendar fits easily). */
 export const MAX_LISTED = 500;
@@ -130,6 +166,104 @@ export async function cancelBooking(
   return { ok: true, data: details(row, now) };
 }
 
+/**
+ * Day 39: where a booking can move to, in [from, to). The booking page's own free times (findFreeTimes): its
+ * meeting type's rules, every host of THIS meeting (eventTypeForBooking, Day 30), their other meetings and
+ * Google Calendars, with the booking's own time freed so the times around it show.
+ */
+export async function listFreeTimes(
+  deps: ApiDeps,
+  caller: ApiCaller,
+  bookingId: string,
+  range: { from: Date; to: Date },
+): Promise<Outcome<ApiFreeTimes>> {
+  const now = deps.now();
+  const b = await getHostBookingDetails(deps.db, caller.userId, bookingId);
+  if (!b) return notFound;
+  const why = whyNotMovable(b, now);
+  if (why) return notChangeable(why);
+  const eventType = await eventTypeForBooking(deps.db, b);
+  if (!eventType) return switchedOff(b.eventTitle);
+  const free = await findFreeTimes(
+    deps.db,
+    deps.calendar,
+    eventType,
+    { start: range.from, end: range.to },
+    now,
+    {
+      moving: b,
+    },
+  );
+  if (!free.ok) return calendarUnavailable;
+  return {
+    ok: true,
+    data: {
+      durationMinutes: eventType.durationMinutes,
+      slots: free.slots.map((s) => ({ start: s.start.toISOString(), end: s.end.toISOString() })),
+    },
+  };
+}
+
+/**
+ * Day 39: moved by the host BY HAND, like the web's Move button (moveBookingAsHostAction): the same function,
+ * Google read live and failing closed, the hosts' locks, the re-check, and the exclusion constraint. The guest
+ * gets "Sakif moved your meeting"; co-hosts are told by email and notification, not the host who moved it.
+ *
+ * Safe to repeat: a retry after a lost response finds the booking already at that time and answers 200 with
+ * it, starting nothing a second time. A time that isn't free (never was, or was just taken) is
+ * `slot_unavailable`: the app reloads the times.
+ */
+export async function moveBookingTo(
+  deps: ApiDeps,
+  caller: ApiCaller,
+  bookingId: string,
+  start: Date,
+): Promise<Outcome<ApiBooking>> {
+  const now = deps.now();
+  const asItIs = async (): Promise<Outcome<ApiBooking>> => {
+    const row = await getHostBooking(deps.db, caller.userId, bookingId);
+    return row ? { ok: true, data: details(row, now) } : notFound;
+  };
+  const there = (b: { status: string; startsAt: Date } | null) =>
+    b?.status === "confirmed" && b.startsAt.getTime() === start.getTime();
+
+  const b = await getHostBookingDetails(deps.db, caller.userId, bookingId);
+  if (!b) return notFound;
+  if (there(b)) return asItIs();
+  const why = whyNotMovable(b, now);
+  if (why) return notChangeable(why);
+
+  const result = await rescheduleBookingAsHost(deps.db, caller.userId, bookingId, start, now, {
+    calendar: deps.calendar,
+  });
+  if (!result.ok) {
+    if (result.error === "not_found") return notFound;
+    if (result.error === "calendar_unavailable") return calendarUnavailable;
+    const after = await getHostBookingDetails(deps.db, caller.userId, bookingId);
+    // A retry racing its own first try: the first one moved it. Done, not a conflict.
+    if (there(after)) return asItIs();
+    if (result.error === "not_changeable") {
+      if (!after) return notFound;
+      return notChangeable(
+        whyNotMovable(after, now) ??
+          `"${after.eventTitle}" is switched off, so its meetings can't be moved. Switch it on first.`,
+      );
+    }
+    return {
+      ok: false,
+      code: "slot_unavailable",
+      detail: "That time isn't free any more. Pick another.",
+    };
+  }
+  deps.onChanged?.({
+    bookingId,
+    change: "rescheduled",
+    sequence: result.sequence,
+    previousStartsAt: result.previousStartsAt,
+  });
+  return asItIs();
+}
+
 /** Mark (true) or clear (false) a no-show. Both are idempotent: the end state is what was asked. */
 export async function setBookingNoShow(
   deps: ApiDeps,
@@ -210,7 +344,11 @@ function details(b: HostBookingRow, now: Date): ApiBooking {
     cancelledBy: b.cancelledBy,
     cancellationReason: b.cancellationReason,
     bookedThrough: b.source === "assistant" ? (b.assistantName ?? "an AI assistant") : null,
-    // The same rules as cancelBookingAsHost's and setNoShow's WHERE clauses.
-    actions: { cancel: confirmed && b.startsAt > now, markNoShow: confirmed && b.endsAt <= now },
+    // The same rules as cancelBookingAsHost's, moveBooking's and setNoShow's checks.
+    actions: {
+      cancel: confirmed && b.startsAt > now,
+      markNoShow: confirmed && b.endsAt <= now,
+      move: confirmed && b.startsAt > now,
+    },
   };
 }

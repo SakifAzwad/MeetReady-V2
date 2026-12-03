@@ -1,7 +1,7 @@
-# Handoff: starting a new chat (after Day 38)
+# Handoff: starting a new chat (after Day 39)
 
-Read this first in a new chat. It replaces the long Days 1–38 conversations. Details live in `docs/day-01.md` …
-`docs/day-38.md`; the plan lives in `docs/backlog.md`.
+Read this first in a new chat. It replaces the long Days 1–39 conversations. Details live in `docs/day-01.md` …
+`docs/day-39.md`; the plan lives in `docs/backlog.md`.
 
 ## Where things stand
 
@@ -365,7 +365,18 @@ change }`. Env `FCM_SERVICE_ACCOUNT` (base64 JSON key of the `meetready-push` se
     or publishing. `fcm.ts` adds Google's `ErrorInfo` reason to a refusal (`PERMISSION_DENIED: SERVICE_DISABLED`),
     code words only. The Firebase Android API key is restricted to the app's package + upload and debug SHA-1s
     (runbook step 27); its secret-scanning alert is closed as "Won't fix".
-- **Numbers:** 960 unit tests (+ 14 race tests on real Postgres) + 60 E2E tests + 6 smoke tests + 16 evals (16/16 on
+  - Moving over the API (Day 39, server half of 1.1.0): `src/server/free-times.ts` `findFreeTimes(db, calendar,
+eventType, range, now, { moving })` = the ONE way free times are worked out (cached Google; collective: all
+    hosts, one unreadable = `calendar_unavailable`; round-robin: each apart, unreadable sits out; moved booking's own
+    time freed; then `getBookingCalendar`). Used by `/api/slots`, the assistant's `findSlots`, MCP
+    `find_free_times` + its `isFree` pre-checks (MCP keeps a catch-all: any error = "can't be read"), and the API.
+    `GET /api/v1/bookings/{id}/free-times?from&to` (read, ≤ `MAX_FREE_TIMES_DAYS` = 14) → `{ durationMinutes, slots }`;
+    `POST /api/v1/bookings/{id}/move {start}` (write) → `rescheduleBookingAsHost` with `ApiDeps.calendar`
+    (`calendarBusy`, live), by hand; already at `start` = 200 without a job (also after a lost race);
+    `onChanged` rescheduled. New problem codes `slot_unavailable` (409) and `calendar_unavailable` (503,
+    `Retry-After: 30`); `not_changeable` says why (cancelled / started / switched off). `actions.move` = confirmed
+    and not started. Bruno 09/10; runbook step 29.
+- **Numbers:** 969 unit tests (+ 14 race tests on real Postgres) + 60 E2E tests + 6 smoke tests + 16 evals (16/16 on
   Groq, Sakif, after Day 32) + 53 Flutter tests (Day 36); typecheck, lint, format, `drizzle-kit check` and build all green. 19 migrations
   (0000–0018).
 - **Live:** <https://meetreadyv2.vercel.app> (Vercel project `meetreadyv2`), demo booking page
@@ -376,9 +387,14 @@ change }`. Env `FCM_SERVICE_ACCOUNT` (base64 JSON key of the `meetready-push` se
 
 ## Next (from `docs/backlog.md`)
 
-1. **1.0.0 is released** (Day 37, 2 Dec 2026, immutable, tag `mobile-v1.0.0`). **Day 38 is done** (cleanup, no
-   app changes). **Next: 1.0.1:** the next app feature (Sakif's lean: move a booking from the app) plus the version
-   shown in the app (`package_info_plus`), released with the pinned key (`mobile/README.md`, "Releasing").
+1. **1.0.0 is released** (Day 37). **Day 39 is done:** the server half of 1.1.0 (free times + move over the API).
+   **Next: Day 40, the app half:** Move button from `actions.move`; Move screen (week strip, one free-times request
+   per Monday-start week on the host's clock, confirm dialog with the host's AND the guest's time); handle
+   `slot_unavailable` (reload), `not_changeable` (back, show `detail`), `calendar_unavailable`; no optimistic update;
+   invalidate the week and the booking after. ⋮ menu replacing the sign-out icon: **About MeetReady**
+   (`showAboutDialog`, version from `package_info_plus`, licenses, privacy link) + **Sign out**. Sakif runs
+   `flutter pub add package_info_plus` (lockfile). Then `pubspec` 1.1.0, CHANGELOG `## 1.1.0`, tag `mobile-v1.1.0`
+   (the pinned key's first use). Update the landing page's phone item (it lists what the app does).
 2. **Then pick from the backlog.** Days are numbered as usual, not A/B/C (Sakif's call). Propose the plan with open
    questions first. Flutter runs on Sakif's Windows laptop (his Samsung phone, Android 16); code against his
    `pubspec.lock`, and ask for any file you'd otherwise guess. Before 2027: Android developer registration (backlog).
@@ -632,6 +648,9 @@ change }`. Env `FCM_SERVICE_ACCOUNT` (base64 JSON key of the `meetready-push` se
   Installation ID (`message.fid`, FID mode on in the manifest); the registration-token APIs are deprecated and
   must not be mixed in (Day 36 story 7). Code that can run before Dart
   (FCM waking a closed app) needs native config (`google-services.json`), not Dart options.
+- **Free times have ONE implementation (Day 39):** `findFreeTimes`. A new screen that shows times calls it; never
+  copy its steps (three copies had drifted). Reads use cached Google; writes (book, move) re-check live under the
+  locks. Errors an API client acts on get their own `code` (`slot_unavailable` = reload times).
 - **E2E times worked out by hand (Day 38):** a second host or guest in another zone uses `GMT_ALL_YEAR`, never a
   zone with summer time (London broke four specs' arithmetic from 28 March to October). Summer time belongs in unit
   tests. Compare offsets as numbers: Intl writes zero as `GMT` or `GMT+00:00` depending on the Node version (story 2).

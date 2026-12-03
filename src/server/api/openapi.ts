@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { API_PATH, MAX_RANGE_DAYS, MOBILE_CLIENT } from "@/lib/api";
+import { API_PATH, MAX_FREE_TIMES_DAYS, MAX_RANGE_DAYS, MOBILE_CLIENT } from "@/lib/api";
 import { MCP_SCOPES, SCOPE_DESCRIPTIONS } from "@/lib/mcp";
 import { requestSchemas, responseSchemas } from "./schemas";
 
@@ -165,6 +165,59 @@ export function openApiDocument(appUrl: string) {
             },
           },
         ),
+      },
+      "/bookings/{id}/free-times": {
+        get: {
+          operationId: "listFreeTimes",
+          summary: "Where a booking can move to",
+          description: `Every start the booking can move to in [from, to): its meeting type's rules (hours, notice, buffers), every host of this meeting, their other meetings and Google Calendars (read from a cache up to a minute old; the move itself checks them live). The booking's own time is freed, so the times around it show. At most ${MAX_FREE_TIMES_DAYS} days per request.`,
+          parameters: [
+            bookingId,
+            ...["from", "to"].map((name) => ({
+              name,
+              in: "query",
+              required: true,
+              schema: { type: "string", format: "date-time" },
+              description: name === "from" ? "Start (inclusive), with an offset." : "End (exclusive).",
+            })),
+          ],
+          responses: {
+            "200": { description: "The free times.", content: json("FreeTimes") },
+            "400": problemResponse("A missing or invalid range (code invalid_request, with `errors`)."),
+            ...COMMON_ERRORS,
+            "404": { $ref: "#/components/responses/NotFound" },
+            "409": problemResponse(
+              "The booking can't move: cancelled, started, or its meeting type is switched off (code not_changeable).",
+            ),
+            "503": problemResponse(
+              "A host's Google Calendar can't be read (code calendar_unavailable). Try again after `Retry-After` seconds.",
+            ),
+          },
+        },
+      },
+      "/bookings/{id}/move": {
+        post: {
+          operationId: "moveBooking",
+          summary: "Move a booking to another time",
+          description:
+            "Moves it to `start`, one of free-times' slots. Every host's Google Calendar is read live first and the move is refused if it can't be (fail closed). The guest gets an email with the new time; the other hosts an email and a notification; Google Calendar is updated. Safe to repeat: a booking already at `start` answers 200 as it is, without a second email.",
+          security: [{ oauth: [MCP_SCOPES.write] }],
+          parameters: [bookingId],
+          requestBody: { required: true, content: { "application/json": { schema: ref("MoveRequest") } } },
+          responses: {
+            "200": { description: "The booking, at its new time.", content: json("Booking") },
+            "400": problemResponse("A missing or invalid start (code invalid_request, with `errors`)."),
+            ...COMMON_ERRORS,
+            "403": { $ref: "#/components/responses/Forbidden" },
+            "404": { $ref: "#/components/responses/NotFound" },
+            "409": problemResponse(
+              "The time isn't free, or was just taken (slot_unavailable: ask for free times again), or the booking can't move (not_changeable).",
+            ),
+            "503": problemResponse(
+              "A host's Google Calendar can't be read, so nothing was moved (calendar_unavailable).",
+            ),
+          },
+        },
       },
       "/bookings/{id}/no-show": {
         put: writeOp(

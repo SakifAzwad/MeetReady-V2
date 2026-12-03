@@ -12,7 +12,12 @@ import {
 import { EVENT_TYPE_DEFAULTS, eventTypeSchema } from "./event-type";
 import { onboardingSchema } from "./onboarding";
 import { answersSchema, questionsSchema, type Question } from "./questions";
-import { bookingRangeSchema, cancelBodySchema } from "@/server/api/schemas";
+import {
+  bookingRangeSchema,
+  cancelBodySchema,
+  freeTimesRangeSchema,
+  moveBodySchema,
+} from "@/server/api/schemas";
 
 /*
  * Every schema here parses input from outside: a URL, a form, a server action
@@ -61,6 +66,12 @@ const cases: [string, z.ZodType, Record<string, unknown>][] = [
   // Day 33: the REST API's query and body.
   ["api bookings range", bookingRangeSchema, { from: "2026-12-01T00:00:00Z", to: "2026-12-08T00:00:00Z" }],
   ["api cancel body", cancelBodySchema, { reason: "Ill today" }],
+  [
+    "api free-times range",
+    freeTimesRangeSchema,
+    { from: "2026-12-01T00:00:00Z", to: "2026-12-08T00:00:00Z" },
+  ],
+  ["api move body", moveBodySchema, { start: "2026-12-02T07:00:00Z" }],
   [
     "booking assistant",
     assistantRequestSchema,

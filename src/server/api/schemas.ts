@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { MAX_RANGE_DAYS } from "@/lib/api";
+import { MAX_FREE_TIMES_DAYS, MAX_RANGE_DAYS } from "@/lib/api";
 
 /*
  * The API's shapes, written once (Day 33). The same Zod schemas validate input,
@@ -107,6 +107,11 @@ export const bookingSchema = bookingSummarySchema
       .object({
         cancel: z.boolean().describe("Confirmed and not started yet."),
         markNoShow: z.boolean().describe("Confirmed and over: the no-show mark can be set or removed."),
+        move: z
+          .boolean()
+          .describe(
+            "Day 39. Confirmed and not started yet: the host can move it (free-times, then move). If its meeting type is switched off, free-times says so (not_changeable).",
+          ),
       })
       .describe("What the host can do now. The server's rules, so the app doesn't repeat them."),
   })
@@ -116,19 +121,47 @@ export const bookingSchema = bookingSummarySchema
 
 const DAY_MS = 24 * 60 * 60_000;
 
-export const bookingRangeSchema = z
+/** Day 39: free times for moving a booking, as UTC instants. */
+export const freeTimesSchema = z
   .object({
-    from: z.iso
-      .datetime({ offset: true })
-      .describe("Start of the range (inclusive), ISO 8601 with an offset."),
-    to: z.iso.datetime({ offset: true }).describe("End of the range (exclusive)."),
+    durationMinutes: z.int().describe("How long the meeting is: a time's end is its start plus this."),
+    slots: z
+      .array(z.object({ start: instant, end: instant }))
+      .describe(
+        "Every time the meeting can move to in the range, in order: the meeting type's rules, every host's other meetings and Google Calendar, with this booking's own time freed.",
+      ),
   })
-  .transform(({ from, to }) => ({ from: new Date(from), to: new Date(to) }))
-  .refine(({ from, to }) => to > from, { message: "`to` must be after `from`.", path: ["to"] })
-  .refine(({ from, to }) => to.getTime() - from.getTime() <= MAX_RANGE_DAYS * DAY_MS, {
-    message: `The range can cover at most ${MAX_RANGE_DAYS} days.`,
-    path: ["to"],
-  });
+  .register(responseSchemas, { id: "FreeTimes", description: "Where a booking can move to." });
+
+/** A from/to query of instants (offset required), `to` after `from`, at most `maxDays` apart. */
+function rangeSchema(maxDays: number) {
+  return z
+    .object({
+      from: z.iso
+        .datetime({ offset: true })
+        .describe("Start of the range (inclusive), ISO 8601 with an offset."),
+      to: z.iso.datetime({ offset: true }).describe("End of the range (exclusive)."),
+    })
+    .transform(({ from, to }) => ({ from: new Date(from), to: new Date(to) }))
+    .refine(({ from, to }) => to > from, { message: "`to` must be after `from`.", path: ["to"] })
+    .refine(({ from, to }) => to.getTime() - from.getTime() <= maxDays * DAY_MS, {
+      message: `The range can cover at most ${maxDays} days.`,
+      path: ["to"],
+    });
+}
+
+export const freeTimesRangeSchema = rangeSchema(MAX_FREE_TIMES_DAYS);
+
+export const moveBodySchema = z
+  .object({
+    start: z.iso
+      .datetime({ offset: true })
+      .transform((s) => new Date(s))
+      .describe("The new start: one of free-times' `slots[].start`. ISO 8601 with an offset."),
+  })
+  .register(requestSchemas, { id: "MoveRequest" });
+
+export const bookingRangeSchema = rangeSchema(MAX_RANGE_DAYS);
 
 export const cancelBodySchema = z
   .object({
@@ -181,6 +214,8 @@ export const problemSchema = z
         "invalid_request",
         "not_found",
         "not_changeable",
+        "slot_unavailable",
+        "calendar_unavailable",
         "rate_limited",
         "internal",
       ])
@@ -198,3 +233,4 @@ export type BookingSummary = z.infer<typeof bookingSummarySchema>;
 export type ApiBooking = z.infer<typeof bookingSchema>;
 export type ProblemCode = z.infer<typeof problemSchema>["code"];
 export type ApiDevice = z.infer<typeof deviceSchema>;
+export type ApiFreeTimes = z.infer<typeof freeTimesSchema>;

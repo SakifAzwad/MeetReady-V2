@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
-import { bookingBriefs, bookings, pushDevices, user } from "@/db/schema";
+import { bookingBriefs, bookings, eventTypes, pushDevices, user } from "@/db/schema";
 import type { Database } from "@/db/types";
 import { MOBILE_CLIENT } from "@/lib/api";
+import type { Interval } from "@/lib/scheduling/intervals";
+import { CalendarUnavailableError } from "@/server/calendar/google-api";
 import { APP, book, setupHost } from "@/test/booking-fixture";
 import { createTestDb } from "@/test/db";
 import { createApi, type EndpointDeps } from "./endpoint";
@@ -11,6 +13,7 @@ import {
   bookingSchema,
   deviceSchema,
   eventTypeListSchema,
+  freeTimesSchema,
   meSchema,
   problemSchema,
 } from "./schemas";
@@ -33,6 +36,8 @@ let verified: Verified;
 let consent: boolean;
 let deps: EndpointDeps;
 let api: ReturnType<typeof createApi>;
+/** Day 39: the host's Google Calendar, as the fake answers it (busy blocks, or down). */
+let google: { busy: Interval[]; down: boolean; modes: string[] };
 
 const as = (userId: string, scopes: ReadonlySet<string> = READ_WRITE): Verified => ({
   ok: true,
@@ -46,6 +51,7 @@ beforeEach(async () => {
   await db.insert(user).values({ id: "other", name: "Grace", email: "grace@example.com", timeZone: "UTC" });
   verified = as("host");
   consent = true;
+  google = { busy: [], down: false, modes: [] };
   deps = {
     db,
     appUrl: APP,
@@ -55,6 +61,13 @@ beforeEach(async () => {
     limit: async () => ({ ok: true }),
     onChanged: vi.fn(),
     report: vi.fn(),
+    calendar: {
+      busyTimes: async (_hostId, _range, mode) => {
+        google.modes.push(mode);
+        if (google.down) throw new CalendarUnavailableError("unavailable", "Google down");
+        return google.busy;
+      },
+    },
   };
   api = createApi(deps);
 }, 30_000);
@@ -348,5 +361,158 @@ describe("push devices (Day 36)", () => {
       expect(res.headers.get("cache-control")).toBe("no-store");
     }
     expect(await rows()).toEqual([]);
+  });
+});
+
+describe("moving (Day 39)", () => {
+  // NOW is 12:00 in Dhaka on Tue 1 Dec. The host works 00:00–23:30 Dhaka, every 30 minutes.
+  const TOMORROW = "from=2026-12-02T00:00:00%2B06:00&to=2026-12-03T00:00:00%2B06:00";
+  const freeTimes = (id: string, query = TOMORROW) =>
+    api.freeTimes(get(`/bookings/${id}/free-times?${query}`), params(id));
+  const move = (id: string, start: string) =>
+    api.move(post(`/bookings/${id}/move`, JSON.stringify({ start })), params(id));
+  const starts = async (res: Response) =>
+    freeTimesSchema.parse(await res.json()).slots.map((s) => s.start.slice(11, 16));
+  const row = async (id: string) => (await db.select().from(bookings).where(eq(bookings.id, id)))[0]!;
+
+  it("GET /free-times: the booking's own time is free again; other meetings and Google aren't", async () => {
+    const { booking } = await book(db, at("2026-12-02T04:00:00Z"), NOW); // 10:00 Dhaka
+    await book(db, at("2026-12-02T05:00:00Z"), NOW, { guestEmail: "grace@example.com" }); // someone else, 11:00
+    // Google: its own event (Day 16) and an hour that's busy for real.
+    google.busy = [
+      { start: at("2026-12-02T04:00:00Z"), end: at("2026-12-02T04:30:00Z") },
+      { start: at("2026-12-02T08:00:00Z"), end: at("2026-12-02T09:00:00Z") },
+    ];
+    const res = await freeTimes(booking.id);
+    expect(res.status).toBe(200);
+    const times = await starts(res.clone());
+    expect(times).toContain("04:00"); // its own time
+    expect(times).toContain("03:30"); // right before it
+    expect(times).not.toContain("05:00"); // the other meeting
+    expect(times).not.toContain("08:00"); // Google
+    expect(times).not.toContain("08:30");
+    expect(freeTimesSchema.parse(await res.json()).durationMinutes).toBe(30);
+    expect(google.modes).toEqual(["cached"]); // showing times reads the cache; the move reads live
+  });
+
+  it("GET /free-times: another host's booking is 404, a started one 409, a too-long range 400, Google down 503", async () => {
+    const { booking } = await book(db, at("2026-12-02T04:00:00Z"), NOW);
+    verified = as("other");
+    expect((await freeTimes(booking.id)).status).toBe(404);
+    verified = as("host");
+
+    const started = await book(db, at("2026-12-01T05:30:00Z"), at("2026-11-30T00:00:00Z"));
+    const res = await freeTimes(started.booking.id);
+    expect(res.status).toBe(409);
+    expect((await problemOf(res)).code).toBe("not_changeable");
+
+    const long = await freeTimes(booking.id, "from=2026-12-02T00:00:00Z&to=2026-12-16T00:00:01Z");
+    expect((await problemOf(long)).errors?.[0]?.path).toBe("to");
+    expect((await freeTimes(booking.id, "from=2026-12-02T00:00:00Z&to=2026-12-16T00:00:00Z")).status).toBe(
+      200,
+    );
+
+    google.down = true;
+    const down = await freeTimes(booking.id);
+    expect(down.status).toBe(503);
+    expect(down.headers.get("retry-after")).toBe("30");
+    expect((await problemOf(down)).code).toBe("calendar_unavailable");
+  });
+
+  it("POST /move: moves it by hand, starts the job once, and a repeat answers 200 without a second", async () => {
+    const { booking } = await book(db, at("2026-12-02T04:00:00Z"), NOW);
+    const res = await move(booking.id, "2026-12-02T13:00:00+06:00");
+    expect(res.status).toBe(200);
+    expect(bookingSchema.parse(await res.json())).toMatchObject({
+      start: "2026-12-02T07:00:00.000Z",
+      end: "2026-12-02T07:30:00.000Z",
+      rescheduled: true,
+      actions: { cancel: true, move: true, markNoShow: false },
+    });
+    expect(deps.onChanged).toHaveBeenCalledExactlyOnceWith({
+      bookingId: booking.id,
+      change: "rescheduled",
+      sequence: 1,
+      previousStartsAt: at("2026-12-02T04:00:00Z"),
+    });
+    // By hand: no assistant recorded, so the emails say "Sakif moved your meeting", not "through Claude".
+    expect(await row(booking.id)).toMatchObject({
+      rescheduledBy: "host",
+      changedByHostId: "host",
+      changedByClient: null,
+    });
+    expect(google.modes).toEqual(["live"]); // checked live before the lock, like every move
+
+    const again = await move(booking.id, "2026-12-02T07:00:00Z");
+    expect(again.status).toBe(200);
+    expect(deps.onChanged).toHaveBeenCalledOnce();
+    expect((await row(booking.id)).sequence).toBe(1);
+  });
+
+  it("POST /move: a taken time or one outside the host's hours is 409 slot_unavailable; nothing moves", async () => {
+    const { booking } = await book(db, at("2026-12-02T04:00:00Z"), NOW);
+    await book(db, at("2026-12-02T05:00:00Z"), NOW, { guestEmail: "grace@example.com" });
+    for (const start of [
+      "2026-12-02T05:00:00Z", // another meeting
+      "2026-12-02T17:30:00Z", // 23:30 Dhaka: after the host's hours
+      "2026-12-02T04:10:00Z", // not on the 30-minute grid
+      "2026-12-01T05:00:00Z", // the past
+    ]) {
+      const res = await move(booking.id, start);
+      expect(res.status, start).toBe(409);
+      expect((await problemOf(res)).code, start).toBe("slot_unavailable");
+    }
+    google.busy = [{ start: at("2026-12-02T09:00:00Z"), end: at("2026-12-02T10:00:00Z") }];
+    expect((await problemOf(await move(booking.id, "2026-12-02T09:00:00Z"))).code).toBe("slot_unavailable");
+    expect((await row(booking.id)).startsAt).toEqual(at("2026-12-02T04:00:00Z"));
+    expect(deps.onChanged).not.toHaveBeenCalled();
+  });
+
+  it("POST /move: Google down is 503 and nothing moves (fail closed)", async () => {
+    const { booking } = await book(db, at("2026-12-02T04:00:00Z"), NOW);
+    google.down = true;
+    const res = await move(booking.id, "2026-12-02T07:00:00Z");
+    expect(res.status).toBe(503);
+    expect((await problemOf(res)).code).toBe("calendar_unavailable");
+    expect((await row(booking.id)).startsAt).toEqual(at("2026-12-02T04:00:00Z"));
+  });
+
+  it("POST /move: another host's is 404 and untouched; started or cancelled is 409; a read-only token 403", async () => {
+    const { booking } = await book(db, at("2026-12-02T04:00:00Z"), NOW);
+    verified = as("other");
+    expect((await move(booking.id, "2026-12-02T07:00:00Z")).status).toBe(404);
+    verified = as("host", new Set(["bookings:read"]));
+    expect((await move(booking.id, "2026-12-02T07:00:00Z")).status).toBe(403);
+    verified = as("host");
+    expect((await row(booking.id)).startsAt).toEqual(at("2026-12-02T04:00:00Z"));
+
+    const started = await book(db, at("2026-12-01T05:30:00Z"), at("2026-11-30T00:00:00Z"));
+    const res = await move(started.booking.id, "2026-12-02T07:00:00Z");
+    expect(await problemOf(res)).toMatchObject({ code: "not_changeable" });
+
+    await api.cancel(post(`/bookings/${booking.id}/cancel`), params(booking.id));
+    const cancelled = await problemOf(await move(booking.id, "2026-12-02T07:00:00Z"));
+    expect(cancelled).toMatchObject({ code: "not_changeable" });
+    expect(cancelled.detail).toMatch(/cancelled/);
+  });
+
+  it("POST /move: no start, or one that isn't a date, is a 400 naming `start`", async () => {
+    const { booking } = await book(db, at("2026-12-02T04:00:00Z"), NOW);
+    for (const body of ["{}", '{"start":"tomorrow at 1"}', '{"start":"2026-12-02T07:00:00"}']) {
+      const res = await api.move(post(`/bookings/${booking.id}/move`, body), params(booking.id));
+      expect(res.status, body).toBe(400);
+      expect((await problemOf(res)).errors?.[0]?.path, body).toBe("start");
+    }
+  });
+
+  it("a switched-off meeting type: free times and the move both say so (409)", async () => {
+    const { booking } = await book(db, at("2026-12-02T04:00:00Z"), NOW);
+    await db.update(eventTypes).set({ isActive: false }).where(eq(eventTypes.slug, "intro"));
+    const listed = await problemOf(await freeTimes(booking.id));
+    expect(listed).toMatchObject({ code: "not_changeable" });
+    expect(listed.detail).toMatch(/switched off/);
+    const moved = await problemOf(await move(booking.id, "2026-12-02T07:00:00Z"));
+    expect(moved).toMatchObject({ code: "not_changeable" });
+    expect(moved.detail).toMatch(/switched off/);
   });
 });

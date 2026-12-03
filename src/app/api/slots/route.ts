@@ -1,17 +1,10 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { db } from "@/db";
-import { subtractInterval } from "@/lib/scheduling/intervals";
 import { slotsQuerySchema } from "@/lib/validation/booking";
-import {
-  busyByHost,
-  busyLoadRange,
-  eventTypeForBooking,
-  getBookingCalendar,
-  hostsBusyTimes,
-  resolveEventType,
-} from "@/server/booking";
-import { CalendarUnavailableError, calendarBusy } from "@/server/calendar";
+import { eventTypeForBooking, resolveEventType } from "@/server/booking";
+import { calendarBusy } from "@/server/calendar";
+import { findFreeTimes } from "@/server/free-times";
 import { getSession } from "@/server/auth/session";
 import { getBookingByToken, getHostBookingDetails } from "@/server/manage-booking";
 import { ipOf, rateLimit, tooManyRequests } from "@/server/rate-limit";
@@ -45,8 +38,7 @@ export async function GET(request: NextRequest) {
 
   // Rescheduling: the guest's own booking (proved by its token, and only if it
   // belongs to this event type) mustn't block the times around it.
-  let excludeBookingId: string | undefined;
-  let ownTime: { start: Date; end: Date } | undefined;
+  let ownBooking: { id: string; startsAt: Date; endsAt: Date } | undefined;
   // Day 25, the host's Move page: the same, but proved by the session. The lookup is scoped to the signed-in
   // user (one of the booking's hosts, Day 30), so anyone else's booking id frees nothing. The session is
   // read only for `move`.
@@ -58,57 +50,21 @@ export async function GET(request: NextRequest) {
         ? await getHostBookingDetails(db, session.user.id, move!)
         : null;
     if (own && own.eventTypeId === eventType.id && own.status === "confirmed") {
-      excludeBookingId = own.id;
-      ownTime = { start: own.startsAt, end: own.endsAt };
+      ownBooking = { id: own.id, startsAt: own.startsAt, endsAt: own.endsAt };
       // Day 30: a move needs the MEETING's hosts free, not the event type's current list (someone
       // added to a team event type since isn't in this meeting). Same rule as the move itself.
       eventType = (await eventTypeForBooking(db, own)) ?? eventType;
     }
   }
 
-  // The host's Google Calendar (Day 15): cached for a minute, or up to an hour old if Google is
-  // failing. Showing slightly old times is fine: booking re-checks Google live.
-  const range = { start: from, end: to };
-  // Day 31, round-robin: each host's busy times apart (one host's meeting blocks only them), and a host
-  // whose calendar can't be read just sits out: one free host is enough. Nobody readable = 503, as below.
-  if (eventType.kind === "round_robin") {
-    const { byHost, readable } = await busyByHost(
-      calendarBusy,
-      eventType.hosts,
-      busyLoadRange(range),
-      "cached",
-    );
-    if (readable.length === 0) return calendarUnavailable();
-    if (ownTime) for (const [id, busy] of byHost) byHost.set(id, subtractInterval(busy, ownTime));
-    const { slots, windows } = await getBookingCalendar(
-      db,
-      { ...eventType, hosts: readable },
-      range,
-      new Date(),
-      {
-        excludeBookingId,
-        externalBusyByHost: byHost,
-      },
-    );
-    return slotsResponse(slots, windows);
-  }
-  let externalBusy;
-  try {
-    // Day 29: every host's, for a team event type.
-    externalBusy = await hostsBusyTimes(calendarBusy, eventType.hosts, busyLoadRange(range), "cached");
-    // Its own Google Calendar event (Day 16) mustn't block the times around it either.
-    if (ownTime) externalBusy = subtractInterval(externalBusy, ownTime);
-  } catch (error) {
-    if (!(error instanceof CalendarUnavailableError)) throw error;
-    // No usable copy at all: showing times we can't check would only lead to refused bookings.
-    return calendarUnavailable();
-  }
-
-  const { slots, windows } = await getBookingCalendar(db, eventType, range, new Date(), {
-    excludeBookingId,
-    externalBusy,
+  // Day 39: the same steps as every other screen that shows free times (src/server/free-times.ts): the hosts'
+  // Google Calendars (cached for a minute; booking re-checks them live), every host's for a collective team
+  // type, each apart for round-robin, and the moved booking's own time freed.
+  const free = await findFreeTimes(db, calendarBusy, eventType, { start: from, end: to }, new Date(), {
+    ...(ownBooking ? { moving: ownBooking } : {}),
   });
-  return slotsResponse(slots, windows);
+  if (!free.ok) return calendarUnavailable();
+  return slotsResponse(free.slots, free.windows);
 }
 
 type Span = { start: Date; end: Date };

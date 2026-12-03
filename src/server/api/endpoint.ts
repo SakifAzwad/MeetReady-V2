@@ -7,7 +7,9 @@ import {
   getBooking,
   getMe,
   listBookings,
+  listFreeTimes,
   listMyEventTypes,
+  moveBookingTo,
   putDevice,
   setBookingNoShow,
   type ApiDeps,
@@ -17,7 +19,9 @@ import {
   bookingRangeSchema,
   cancelBodySchema,
   deviceBodySchema,
+  freeTimesRangeSchema,
   installIdSchema,
+  moveBodySchema,
   type ProblemCode,
 } from "./schemas";
 import type { ApiCaller } from "./types";
@@ -32,7 +36,7 @@ import type { Verifier } from "./verify";
  *      alone would stay valid until it expires, up to an hour)          → 401
  *   3. the scope this route needs (read, or write for changes)          → 403
  *   4. the host's rate limit (all their apps together)                  → 429
- *   5. the input (Zod), then the handler                                 → 400 / 404 / 409
+ *   5. the input (Zod), then the handler                          → 400 / 404 / 409 / 503
  *
  * Errors are RFC 9457 problem details with a stable `code` for the app to
  * switch on. Nothing is cached (`no-store`): every answer is personal. No CORS
@@ -54,6 +58,8 @@ const STATUS: Record<ProblemCode, number> = {
   invalid_request: 400,
   not_found: 404,
   not_changeable: 409,
+  slot_unavailable: 409,
+  calendar_unavailable: 503,
   rate_limited: 429,
   internal: 500,
 };
@@ -65,6 +71,8 @@ const TITLES: Record<ProblemCode, string> = {
   invalid_request: "Invalid request",
   not_found: "Not found",
   not_changeable: "Can't change this booking now",
+  slot_unavailable: "That time isn't free",
+  calendar_unavailable: "Calendar unavailable",
   rate_limited: "Too many requests",
   internal: "Something went wrong",
 };
@@ -141,7 +149,10 @@ function handle<T>(deps: EndpointDeps, scope: Scope, run: Run<T>) {
         );
       }
       const outcome = await run(caller, request, (await context?.params) ?? {});
-      if (!outcome.ok) return problem(outcome);
+      // Day 39: Google not answering clears up by itself; say when to try again, like /api/slots.
+      if (!outcome.ok) {
+        return problem(outcome, outcome.code === "calendar_unavailable" ? { "Retry-After": "30" } : {});
+      }
       // Day 36: nothing to say (a DELETE): 204 No Content.
       if (outcome.data === null) return new Response(null, { status: 204, headers: NO_STORE });
       return Response.json(outcome.data, { headers: NO_STORE });
@@ -204,6 +215,22 @@ export function createApi(deps: EndpointDeps) {
       const parsed = cancelBodySchema.safeParse(body.value);
       if (!parsed.success) return invalid(parsed.error);
       return cancelBooking(deps, caller, id(params), parsed.data.reason);
+    }),
+    // Day 39: moving a booking. Free times are a read; the move itself a write (it emails the guest).
+    freeTimes: handle(deps, READ, async (caller, request, params) => {
+      const query = Object.fromEntries(new URL(request.url).searchParams);
+      const range = freeTimesRangeSchema.safeParse(query);
+      if (!range.success) return invalid(range.error);
+      return listFreeTimes(deps, caller, id(params), range.data);
+    }),
+    move: handle(deps, WRITE, async (caller, request, params) => {
+      const body = await readBody(request);
+      if (!body.ok) {
+        return { ok: false, code: "invalid_request", detail: 'The body must be JSON, like {"start": "…"}.' };
+      }
+      const parsed = moveBodySchema.safeParse(body.value);
+      if (!parsed.success) return invalid(parsed.error);
+      return moveBookingTo(deps, caller, id(params), parsed.data.start);
     }),
     markNoShow: handle(deps, WRITE, (caller, _r, params) => setBookingNoShow(deps, caller, id(params), true)),
     clearNoShow: handle(deps, WRITE, (caller, _r, params) =>

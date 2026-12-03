@@ -157,6 +157,45 @@ describe("sending (Day 36)", () => {
     expect(await outcome(denied)).toMatchObject({ kind: "rejected", reason: "PERMISSION_DENIED" });
   });
 
+  it("names Google's reason behind a refusal, and never its message (Day 38)", async () => {
+    const outcome = async (answer: Answer) => make(google(() => answer)).send(MESSAGE);
+    // Google's shape for an API that's switched off, and for a service account without the role.
+    const refused = (reason: string) => ({
+      status: 403,
+      body: {
+        error: {
+          code: 403,
+          status: "PERMISSION_DENIED",
+          message:
+            "Firebase Cloud Messaging API has not been used in project 817153536309 before or it is disabled.",
+          details: [
+            {
+              "@type": "type.googleapis.com/google.rpc.ErrorInfo",
+              reason,
+              domain: "googleapis.com",
+              metadata: { service: "fcm.googleapis.com", consumer: "projects/817153536309" },
+            },
+          ],
+        },
+      },
+    });
+    expect(await outcome(refused("SERVICE_DISABLED"))).toMatchObject({
+      kind: "rejected",
+      reason: "PERMISSION_DENIED: SERVICE_DISABLED",
+    });
+    expect(await outcome(refused("IAM_PERMISSION_DENIED"))).toMatchObject({
+      reason: "PERMISSION_DENIED: IAM_PERMISSION_DENIED",
+    });
+    // Anything that isn't a plain code word is left out: a report never carries text from Google's answer.
+    const odd = await outcome(refused("disabled for project 817153536309"));
+    expect(odd).toMatchObject({ reason: "PERMISSION_DENIED" });
+    expect(JSON.stringify(odd)).not.toContain("817153536309");
+    // The FCM code still decides what to do; the reason only adds words.
+    const unregistered = refused("UNREGISTERED_FID");
+    unregistered.status = 404;
+    expect(await outcome(unregistered)).toMatchObject({ kind: "unregistered" });
+  });
+
   it("no answer at all (a timeout, or the token endpoint down) is worth a retry", async () => {
     const fetch = vi.fn(async () => {
       throw new TypeError("fetch failed");

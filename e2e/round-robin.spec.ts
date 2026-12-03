@@ -2,10 +2,11 @@ import { randomBytes } from "node:crypto";
 import type { Page } from "@playwright/test";
 import { createHost, expect, signInAs, test, waitForEmails, type Host } from "./fixtures";
 import { fillDetails, guestEmail, openDay, openRoomyDay, timeButtons } from "./support/booking";
+import { GMT_ALL_YEAR } from "./support/zones";
 
 /*
  * Day 31: a round-robin team event type, end to end. Sakif works 9–5 in Dhaka,
- * Grace 9–5 in London (3–11 PM in Dhaka). What matters:
+ * Grace 9–5 in Reykjavik (3–11 PM in Dhaka). What matters:
  *  1. The owner picks "One of them, shared fairly" when creating it.
  *  2. The guest (in Dhaka) sees when ANYONE is free (9 AM to 11 PM), and who
  *     they might meet, not every host's clock.
@@ -54,8 +55,9 @@ test("round-robin: anyone's free times, one host per booking, shared in turn", a
   db,
 }) => {
   const grace = await createHost(db);
-  await db.query(`update "user" set name = 'Grace Hopper', time_zone = 'Europe/London' where id = $1`, [
+  await db.query(`update "user" set name = 'Grace Hopper', time_zone = $2 where id = $1`, [
     grace.id,
+    GMT_ALL_YEAR.timeZone,
   ]);
   const team = await seedTeam(db, host, grace);
 
@@ -114,7 +116,7 @@ test("round-robin: anyone's free times, one host per booking, shared in turn", a
   await gracePage.getByRole("link", { name: /^Move the meeting with/ }).click();
   await expect(gracePage.getByRole("heading", { name: "Move a meeting", level: 1 })).toBeVisible();
   await expect(gracePage.getByText(/other hosts/)).toHaveCount(0);
-  // A WHOLE day of Grace's (9–5 London = 16 half-hour starts), not "4 or more". Her day is 3–11 PM in Dhaka, and
+  // A WHOLE day of Grace's (9–5 Reykjavik = 16 half-hour starts), not "4 or more". Her day is 3–11 PM in Dhaka, and
   // after 8 PM the page folds times away as night. Between 6:00 and 6:30 PM Dhaka (the hour's notice), today
   // still has 6 of her times but only ONE in daytime (7:30 PM), and nth(1) waited forever (Day 36 story 9).
   await openRoomyDay(gracePage, 16);

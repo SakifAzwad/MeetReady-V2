@@ -908,9 +908,32 @@ same Google Cloud project as sign-in), Android app `io.github.sakifazwad.meetrea
 
 If no notification arrives: Inngest → the run of `booking-changed` → the `push` step's output. `"off"` = the key
 isn't set (step 3; redeploy after setting it). `{ sent: 0 }` with no devices = step 5's row is missing.
-`{ rejected: 1 }` = Sentry has "FCM refused a notification: CODE": `PERMISSION_DENIED` means the role in step 1 is
-missing; `SENDER_ID_MISMATCH` means the key is from another Firebase project than `google-services.json`. Phone
+`{ rejected: 1 }` = Sentry has "FCM refused a notification: CODE" (since Day 38 with Google's reason after it):
+`PERMISSION_DENIED: IAM_PERMISSION_DENIED` means the role in step 1 is missing; `PERMISSION_DENIED:
+SERVICE_DISABLED` means the Firebase Cloud Messaging API is off in the project (APIs & Services → Library →
+enable it); `SENDER_ID_MISMATCH` means the key is from another Firebase project than `google-services.json`. Phone
 side: Settings → Apps → MeetReady → Notifications must be on, and battery saver can delay notifications by minutes.
+
+**Restrict the app's Firebase API key (added on Day 38).** `google-services.json` holds an API key (GitHub's secret
+scanning flags it as a "Google API Key"). It ships inside every APK by design and only identifies the project; the
+secret that sends notifications is step 2's service account key. Restrict it so only MeetReady's own signed app can
+use it:
+
+1. The two SHA-1 fingerprints (PowerShell; `keytool` comes with Android Studio):
+   ```powershell
+   $kt = "C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe"
+   & $kt -list -v -keystore "$HOME\meetready-upload.jks" -alias upload
+   & $kt -list -v -keystore "$HOME\.android\debug.keystore" -alias androiddebugkey -storepass android
+   ```
+   The **SHA1:** line of each: the upload key signs releases and CI builds, the debug key `flutter run`.
+2. [Google Cloud console](https://console.cloud.google.com) → project `meetready-513906` → **APIs & Services →
+   Credentials** → **Android key (auto created by Firebase)** → **Application restrictions: Android apps** → **Add**
+   `io.github.sakifazwad.meetready` with the upload SHA-1, and again with the debug SHA-1. Leave **API restrictions**
+   as Firebase set them (removing one can break registration). **Save**; it applies within minutes.
+3. Book yourself once: the notification still arrives. (If it doesn't: set Application restrictions back to
+   **None** and check the SHA-1s.)
+4. GitHub → **Security** → the secret-scanning alert → **Close as: Won't fix**, with the reason: public by design,
+   restricted to the app's package and signing certificates, the real secret is in Vercel.
 
 ## 28. Releasing the Android app, added on Day 37
 

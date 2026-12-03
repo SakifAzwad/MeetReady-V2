@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { Page } from "@playwright/test";
 import { fillDetails, guestEmail, timeButtons, timeList } from "./support/booking";
 import { createHost, expect, fakeGroq, test } from "./fixtures";
+import { GMT_ALL_YEAR } from "./support/zones";
 
 /*
  * Day 20: the booking assistant's box on the public booking page. The model is
@@ -115,33 +116,37 @@ test("a guest who names another city gets that city's times, and picking one swi
   const day = weekdayAhead();
   const marker = fakeGroq.marker();
   await fakeGroq.script(marker, {
-    search: { from: day, to: day, earliest: "09:00", latest: "12:00", timeZone: "Europe/London" },
-    reply: "These are free that morning, London time.",
+    search: { from: day, to: day, earliest: "09:00", latest: "12:00", timeZone: GMT_ALL_YEAR.timeZone },
+    reply: `These are free that morning, ${GMT_ALL_YEAR.city} time.`,
   });
 
   const guest = await newGuest(); // a laptop set to Dhaka
   await guest.goto(`/${host.username}/intro`);
   const clear = box(guest).getByRole("button", { name: "Clear" });
   await expect(clear).toHaveCount(0); // nothing to clear yet
-  await ask(guest, `Morning please, I'm in London (${marker})`);
+  await ask(guest, `Morning please, I'm in ${GMT_ALL_YEAR.city} (${marker})`);
 
-  // The host works until 5 PM Dhaka = 11 AM London, so the last start is 10:30.
+  // The host works until 5 PM Dhaka = 11 AM Reykjavik, so the last start is 10:30.
   await expect(suggestions(guest)).toHaveText([/9:00 AM/, /9:30 AM/, /10:00 AM/]);
-  await expect(box(guest).getByText("In London time")).toBeVisible();
+  await expect(box(guest).getByText(`In ${GMT_ALL_YEAR.city} time`)).toBeVisible();
 
   await suggestions(guest).first().click();
-  await expect(guest.getByRole("combobox", { name: "Times shown in" })).toHaveValue(/London/);
-  // The grid is now on London's clock, with the host's own time underneath.
+  await expect(guest.getByRole("combobox", { name: "Times shown in" })).toHaveValue(
+    new RegExp(GMT_ALL_YEAR.city),
+  );
+  // The grid is now on Reykjavik's clock, with the host's own time underneath.
   await expect(selectedTime(guest)).toHaveText(/9:00 AM/);
   await expect(selectedTime(guest)).toContainText("3:00 PM");
-  await expect(box(guest).getByText("In London time")).toHaveCount(0); // now the page's own clock
+  await expect(box(guest).getByText(`In ${GMT_ALL_YEAR.city} time`)).toHaveCount(0); // now the page's own clock
 
   // Clear empties the box, answer included, and puts the cursor back; the grid keeps its selection.
   const input = box(guest).getByLabel("Tell us when suits you");
   await clear.click();
   await expect(input).toHaveValue("");
   await expect(input).toBeFocused();
-  await expect(box(guest).getByText("These are free that morning, London time.")).toHaveCount(0);
+  await expect(box(guest).getByText(`These are free that morning, ${GMT_ALL_YEAR.city} time.`)).toHaveCount(
+    0,
+  );
   await expect(suggestions(guest)).toHaveCount(0);
   await expect(clear).toHaveCount(0);
   await expect(selectedTime(guest)).toHaveText(/9:00 AM/);
@@ -151,7 +156,7 @@ test("a guest who names another city gets that city's times, and picking one swi
   await expect(input).toHaveValue("");
 
   await guest.getByRole("button", { name: "Continue" }).click();
-  await expect(guest.getByText("(London)")).toBeVisible();
+  await expect(guest.getByText(`(${GMT_ALL_YEAR.city})`)).toBeVisible();
 });
 
 test("an answer that arrives after the guest pressed Clear is dropped, not shown", async ({
@@ -250,10 +255,11 @@ test("on a team's page (everyone together), it suggests only the times every hos
   newGuest,
   db,
 }) => {
-  // Day 32. Sakif works 9–5 in Dhaka, Grace 9–5 in London: together only 3–5 PM in Dhaka.
+  // Day 32. Sakif works 9–5 in Dhaka, Grace 9–5 in Reykjavik: together only 3–5 PM in Dhaka.
   const grace = await createHost(db);
-  await db.query(`update "user" set name = 'Grace Hopper', time_zone = 'Europe/London' where id = $1`, [
+  await db.query(`update "user" set name = 'Grace Hopper', time_zone = $2 where id = $1`, [
     grace.id,
+    GMT_ALL_YEAR.timeZone,
   ]);
   const slug = `acme-${randomBytes(3).toString("hex")}`;
   const { rows } = await db.query<{ id: string }>(

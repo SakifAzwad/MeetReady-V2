@@ -1,10 +1,11 @@
 import { randomBytes } from "node:crypto";
 import { createHost, expect, signInAs, test, waitForEmails, type Host } from "./fixtures";
 import { fillDetails, guestEmail, openDay, openRoomyDay, timeButtons } from "./support/booking";
+import { GMT_ALL_YEAR } from "./support/zones";
 
 /*
  * Day 29: a collective team event type, end to end. Sakif works 9–5 in Dhaka
- * (03:00–11:00 UTC), Grace 9–5 in London (09:00–17:00 UTC): both only between
+ * (03:00–11:00 UTC), Grace 9–5 in Reykjavik (09:00–17:00 UTC): both only between
  * 09:00 and 11:00 UTC, which is 3–5 PM for a guest in Dhaka. What matters:
  *  1. The owner creates it with both as hosts; a member can't create one.
  *  2. A guest sees only the shared times, each host's clock, and books one.
@@ -38,8 +39,9 @@ test("a guest books a collective team meeting: only shared times, and every host
   db,
 }) => {
   const grace = await createHost(db);
-  await db.query(`update "user" set name = 'Grace Hopper', time_zone = 'Europe/London' where id = $1`, [
+  await db.query(`update "user" set name = 'Grace Hopper', time_zone = $2 where id = $1`, [
     grace.id,
+    GMT_ALL_YEAR.timeZone,
   ]);
   const team = await seedTeam(db, host, grace);
 

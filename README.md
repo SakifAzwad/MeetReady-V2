@@ -341,6 +341,10 @@ Each day of the build has its own write-up with the decisions, the reasons and t
   them), after checking the tag against `pubspec.yaml` and the changelog, and the APK's version and certificate.
   Signed build provenance, an immutable release, install notes that say what Android will ask, and the README's
   phone screenshots and GIF taken over adb by a script.
+- [Day 38: Cleanup before the next release](docs/day-38.md): team browser tests on a timezone without summer time
+  (four specs would have failed from 28 March), the release job pins the signing certificate, and notification
+  errors name Google's reason (`PERMISSION_DENIED: SERVICE_DISABLED`), code words only. Plus why a "leaked" Firebase
+  key gets restricted, not rotated.
 - [Deploying](docs/deploy.md): the runbook for Vercel + Neon (branch per preview), Google, Resend and GitHub.
 - [Backlog](docs/backlog.md): everything not built yet, with the reason and when it fits.
 - [Handoff](docs/handoff.md): one-page summary of the state, conventions and gotchas, for picking the work up fresh.

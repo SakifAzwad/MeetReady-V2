@@ -71,8 +71,13 @@ before building), builds and signs the APK as on `main`, checks its version (`aa
 signs its build provenance, and publishes the APK with its SHA-256 (`gh release create`). The version code is the
 workflow's run number, shared with the `main` builds, so a release always installs over them.
 
-Every release must show the same certificate fingerprint in its notes: a different one means a different key, and
-Android would refuse it as an update.
+Every release must be signed by the same key: Android refuses an update signed differently. Since Day 38 the
+release job checks it: the APK's certificate must equal the fingerprint in
+[`android/upload-cert.sha256`](android/upload-cert.sha256), or the release stops before anything is published.
+
+**If the key changes** (the keystore is lost; there's no other reason to change it): make a new upload key, put it in
+the CI secrets (Day 35), replace the fingerprint in `android/upload-cert.sha256` in its own commit saying why, and
+tell anyone who installed the app that they must uninstall it first: the new release can't update the old one.
 
 ## Screenshots for the README
 

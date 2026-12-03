@@ -101,7 +101,12 @@ export function signAssertion(account: ServiceAccount, now: Date): string {
   return `${unsigned}.${b64url(signature)}`;
 }
 
-type GoogleError = { error?: { status?: string; details?: { errorCode?: string }[] } };
+type GoogleError = {
+  error?: { status?: string; details?: { "@type"?: string; errorCode?: string; reason?: string }[] };
+};
+
+/** Words Google uses for codes and reasons (PERMISSION_DENIED, SERVICE_DISABLED): anything else isn't reported. */
+const CODE_WORD = /^[A-Z][A-Z0-9_]*$/;
 
 /** The FcmError code inside Google's error body (UNREGISTERED, INVALID_ARGUMENT, …), if any. */
 function fcmErrorCode(body: unknown): string | undefined {
@@ -111,7 +116,19 @@ function fcmErrorCode(body: unknown): string | undefined {
 /** Google's status word (PERMISSION_DENIED, …): what a report names when there's no FCM code. */
 function googleStatus(body: unknown): string | undefined {
   const status = (body as GoogleError)?.error?.status;
-  return typeof status === "string" && /^[A-Z_]+$/.test(status) ? status : undefined;
+  return typeof status === "string" && CODE_WORD.test(status) ? status : undefined;
+}
+
+/**
+ * Day 38: WHY Google refused, from the error's ErrorInfo detail: SERVICE_DISABLED (the FCM API is off),
+ * IAM_PERMISSION_DENIED (the service account lacks the role), API_KEY_… and so on. PERMISSION_DENIED alone covers
+ * all of them; Day 36 story 11 had two different causes behind the same word.
+ */
+function googleReason(body: unknown): string | undefined {
+  const info = (body as GoogleError)?.error?.details?.find((d) =>
+    d["@type"]?.endsWith("/google.rpc.ErrorInfo"),
+  );
+  return typeof info?.reason === "string" && CODE_WORD.test(info.reason) ? info.reason : undefined;
 }
 
 export function createFcm(options: FcmOptions) {
@@ -184,8 +201,10 @@ export function createFcm(options: FcmOptions) {
       if (res.ok) return { ok: true };
       const body: unknown = await res.json().catch(() => null);
       const code = fcmErrorCode(body);
-      // Codes only, never Google's message (it can quote the request).
-      const reason = code ?? googleStatus(body) ?? `HTTP ${res.status}`;
+      // Codes only, never Google's message (it can quote the request): "PERMISSION_DENIED: SERVICE_DISABLED".
+      const what = code ?? googleStatus(body) ?? `HTTP ${res.status}`;
+      const why = googleReason(body);
+      const reason = why && why !== what ? `${what}: ${why}` : what;
       // The FID no longer reaches an app: uninstalled, data cleared, or from another Firebase project.
       if (code === "UNREGISTERED" || code === "SENDER_ID_MISMATCH" || res.status === 404) {
         return { ok: false, kind: "unregistered", status: res.status, reason };

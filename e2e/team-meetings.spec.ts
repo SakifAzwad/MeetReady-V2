@@ -11,10 +11,11 @@ import {
   type Host,
 } from "./fixtures";
 import { fillDetails, guestEmail, openRoomyDay, timeButtons } from "./support/booking";
+import { GMT_ALL_YEAR } from "./support/zones";
 
 /*
  * Day 30: a team meeting for every host, end to end. Sakif (Dhaka, the
- * organizer, Google connected) and Grace (London) share 09:00–11:00 UTC,
+ * organizer, Google connected) and Grace (Reykjavik) share 09:00–11:00 UTC,
  * 3–5 PM for the guest in Dhaka. What matters:
  *  1. The team's page speaks for everyone ("Everyone is working …").
  *  2. One Google event, in Sakif's calendar, with Grace invited (Google emails her).
@@ -46,8 +47,9 @@ test("a team meeting for every host: Google invites the co-host, the guest moves
   db,
 }) => {
   const grace = await createHost(db);
-  await db.query(`update "user" set name = 'Grace Hopper', time_zone = 'Europe/London' where id = $1`, [
+  await db.query(`update "user" set name = 'Grace Hopper', time_zone = $2 where id = $1`, [
     grace.id,
+    GMT_ALL_YEAR.timeZone,
   ]);
   const team = await seedTeam(db, host, grace);
   const token = await connectCalendar(db, host);
@@ -63,7 +65,7 @@ test("a team meeting for every host: Google invites the co-host, the guest moves
   await guest.goto(`/team/${team.slug}/team-intro`);
   await openRoomyDay(guest);
   await expect(guest.getByText("Everyone is working 3–5 PM your time.", { exact: true })).toBeVisible();
-  await expect(guest.getByText("Hosts in Dhaka and London")).toBeVisible();
+  await expect(guest.getByText(`Hosts in Dhaka and ${GMT_ALL_YEAR.city}`)).toBeVisible();
   await timeButtons(guest).first().click();
   await guest.getByRole("button", { name: "Continue" }).click();
   const email = guestEmail("Ada");

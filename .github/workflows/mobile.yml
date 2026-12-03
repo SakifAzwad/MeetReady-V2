@@ -162,6 +162,13 @@ jobs:
           digest=$(echo "$certs" | sed -n 's/^.*certificate SHA-256 digest: *//p' | head -1)
           if [ -z "$digest" ]; then echo "::error::No certificate SHA-256 digest in apksigner's output (above)."; exit 1; fi
           cert=$(echo "$digest" | tr a-f A-F | sed 's/../&:/g; s/:$//')
+          # Day 38: the signer must be THE key, not just a key. Android installs an update only if it's signed
+          # like the installed app, so a release with another key (a replaced secret) would strand every phone.
+          expected=$(grep -v '^#' mobile/android/upload-cert.sha256 | tr -d '[:space:]')
+          if [ "$cert" != "$expected" ]; then
+            echo "::error::The APK is signed by $cert, not the pinned key $expected (mobile/android/upload-cert.sha256)."
+            exit 1
+          fi
           (cd dist && sha256sum "meetready-$version.apk" > "meetready-$version.apk.sha256")
           echo "apk=$apk" >> "$GITHUB_OUTPUT"
           echo "cert=$cert" >> "$GITHUB_OUTPUT"

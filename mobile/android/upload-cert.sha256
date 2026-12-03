@@ -1,0 +1,5 @@
+# Day 38: the SHA-256 fingerprint of the certificate every MeetReady release must be signed with (the upload key,
+# alias "upload", Day 35). The release job in .github/workflows/mobile.yml refuses an APK signed by anything else:
+# Android only installs an update signed by the same key, so a release with another key would strand every phone.
+# Taken from the published 1.0.0 release. Changing it means a new key: see mobile/README.md, "If the key changes".
+0C:C0:22:EF:72:43:A8:49:44:BB:03:A8:8F:61:E8:BE:D4:6D:B7:03:54:16:74:33:87:1F:9C:F4:46:1F:79:D8

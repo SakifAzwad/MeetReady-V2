@@ -388,13 +388,27 @@ eventType, range, now, { moving })` = the ONE way free times are worked out (cac
 ## Next (from `docs/backlog.md`)
 
 1. **1.0.0 is released** (Day 37). **Day 39 is done:** the server half of 1.1.0 (free times + move over the API).
-   **Next: Day 40, the app half:** Move button from `actions.move`; Move screen (week strip, one free-times request
-   per Monday-start week on the host's clock, confirm dialog with the host's AND the guest's time); handle
-   `slot_unavailable` (reload), `not_changeable` (back, show `detail`), `calendar_unavailable`; no optimistic update;
-   invalidate the week and the booking after. ⋮ menu replacing the sign-out icon: **About MeetReady**
-   (`showAboutDialog`, version from `package_info_plus`, licenses, privacy link) + **Sign out**. Sakif runs
-   `flutter pub add package_info_plus` (lockfile). Then `pubspec` 1.1.0, CHANGELOG `## 1.1.0`, tag `mobile-v1.1.0`
-   (the pinned key's first use). Update the landing page's phone item (it lists what the app does).
+   **New order (Sakif's call, 6 Dec 2026): voice comes before the app's Move screen.** He applied for a Founding
+   Product Engineer role at a voice-first AI startup (a voice layer on top of AI tools and agents; they want LLM
+   APIs, tool calling, agents, realtime voice). The application links MeetReady and says he'd build the AI layer
+   to be ready for voice.
+   - **Day 40: a voice assistant for the host, on the dashboard.** Hold a mic button, say "Move my 3 PM with Ada
+     to Friday morning". Speech to text with Groq Whisper (`whisper-large-v3-turbo`, same `GROQ_API_KEY`). The
+     model plans with the existing MCP tool functions (list bookings, find free times, move, cancel), the plan is
+     read back aloud, and **nothing changes until Sakif confirms** (the same rule as MCP). Spoken replies; logged in
+     `ai_calls`; its own `LIMITS` lines; evals; a fake for E2E. Plan with open questions first (proposed in the
+     Day 40 chat, waiting for "go").
+   - **Day 41: voice on the guest's booking assistant** ("Tell us when suits you"): a mic button, Whisper, the
+     existing assistant, and the reply read aloud.
+   - **Day 42: the app half of 1.1.0** (the plan that was Day 40, unchanged): Move button from `actions.move`; Move
+     screen (week strip, one free-times request per Monday-start week on the host's clock, confirm dialog with the
+     host's AND the guest's time); handle `slot_unavailable` (reload), `not_changeable` (back, show `detail`),
+     `calendar_unavailable`; no optimistic update; invalidate the week and the booking after. ⋮ menu replacing the
+     sign-out icon: **About MeetReady** (`showAboutDialog`, version from `package_info_plus`, licenses, privacy
+     link) + **Sign out**. Sakif runs `flutter pub add package_info_plus` and attaches `pubspec.yaml` and
+     `pubspec.lock` that day. Then `pubspec` 1.1.0, CHANGELOG `## 1.1.0`, tag `mobile-v1.1.0` (the pinned key's
+     first use). Update the landing page's phone item (it lists what the app does).
+   - **Then a 2-minute demo video** for a follow-up to the application.
 2. **Then pick from the backlog.** Days are numbered as usual, not A/B/C (Sakif's call). Propose the plan with open
    questions first. Flutter runs on Sakif's Windows laptop (his Samsung phone, Android 16); code against his
    `pubspec.lock`, and ask for any file you'd otherwise guess. Before 2027: Android developer registration (backlog).

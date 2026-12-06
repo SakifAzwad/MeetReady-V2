@@ -5,12 +5,23 @@ One list for everything deferred or decided against, so nothing from the reviews
 
 ## Next, in order
 
-1. **1.1.0 = moving a booking from the app, in two days (Sakif's call, 3 Dec 2026).** **Day 39 (done): the server:**
-   `GET /bookings/{id}/free-times`, `POST /bookings/{id}/move`, `actions.move`, and one `findFreeTimes` for every
-   screen. **Next: Day 40, the app:** a Move button (from `actions.move`), a Move screen (week strip like the
-   agenda, a week of free times per request, the new time on both clocks in the confirm dialog), the ⋮ menu with
-   **About MeetReady** (version via `package_info_plus`, licenses, privacy) and **Sign out**, then the 1.1.0 release
-   (a feature, so 1.1.0, not 1.0.1). Same rules as the web Move (hours, notice, buffers).
+1. **Voice first, then the app's half of 1.1.0 (Sakif's call, 6 Dec 2026).** He applied for a Founding Product
+   Engineer role at a voice-first AI startup (a voice layer on top of AI tools and agents); the application links
+   MeetReady and says he'd build the AI layer to be ready for voice. So:
+   - **Day 40: a voice assistant for the host, on the dashboard** (was the deferred "Assistant on the host's
+     dashboard", Day 19). Hold a mic button and say "Move my 3 PM with Ada to Friday morning": Groq Whisper
+     (`whisper-large-v3-turbo`) for speech to text, the model plans with the existing MCP tool functions (list
+     bookings, find free times, move, cancel), the plan is read back aloud, and nothing changes until the host
+     confirms (the MCP rule). Spoken replies, `ai_calls`, its own `LIMITS` lines, evals, a fake for E2E.
+   - **Day 41: voice on the guest's booking assistant:** a mic button on "Tell us when suits you", Whisper, the
+     existing assistant, and the reply read aloud.
+   - **Day 42: the app half of 1.1.0** (planned as Day 40 before the change). **Day 39 (done)** was the server:
+     `GET /bookings/{id}/free-times`, `POST /bookings/{id}/move`, `actions.move`, and one `findFreeTimes` for every
+     screen. Day 42: a Move button (from `actions.move`), a Move screen (week strip like the agenda, a week of free
+     times per request, the new time on both clocks in the confirm dialog), the ⋮ menu with **About MeetReady**
+     (version via `package_info_plus`, licenses, privacy) and **Sign out**, then the 1.1.0 release (a feature, so
+     1.1.0, not 1.0.1). Same rules as the web Move (hours, notice, buffers).
+   - **Then a 2-minute demo video** for a follow-up to the application.
 2. **The Flutter host app (decided 30 Nov 2026; Sakif is applying for a job that asks for Flutter).** A companion
    app for HOSTS (not guests) in `mobile/` in this repo, Android only for now (he develops on Windows), Dart kept
    iOS-ready. Numbered like every other day (Sakif's call):
@@ -117,7 +128,6 @@ move) with one free-times function for every screen (Day 39).
 | **Reassign a round-robin meeting** (to another host)                                | Day 31 | A move keeps the host (Sakif's pick). Reassigning means a new `booking_hosts` row, the Google event deleted in one calendar and created in another, and emails to both hosts and the guest.                                                                                                                                                                                                                                                                                     | When a team asks                                   |
 | **Booking a team meeting through MCP**                                              | Day 29 | `book_meeting` refuses a team's event type: the assistant acts for one host, and a team meeting books several people's time. Needs a rule for who may (the owner? any host?).                                                                                                                                                                                                                                                                                                   | If hosts ask                                       |
 | **Show the MCP tool calls to the host** (an activity log per assistant)             | Day 21 | Today the dashboard shows which assistants are connected, not what they read. A log is a table and a page; useful once assistants can write.                                                                                                                                                                                                                                                                                                                                    | With `book_meeting`, if hosts ask                  |
-| **Assistant on the host's dashboard** ("move my 3pm to Friday")                     | Day 19 | Signed-in and able to write: a different trust model. The MCP server (Day 21) covers acting for a signed-in person first.                                                                                                                                                                                                                                                                                                                                                       | After the MCP server                               |
 | **Pick a time on the daylight band** (tap or drag, snapping to free times)          | Day 16 | The most original option for the time picker, but tapping a 30-minute strip is fiddly on a phone, and it still needs the grid as a keyboard-friendly fallback. The grid (option A) shipped first.                                                                                                                                                                                                                                                                               | As polish, after the AI features                   |
 | **Guest calendar overlay** ("check my conflicts")                                   | Day 9  | Reuses the host Google Calendar sync, which matters more and comes first. Calendar access is a sensitive Google permission: until the app passes Google's review, users see an "unverified app" warning. Must stay optional, read-only, never stored.                                                                                                                                                                                                                           | After host Google Calendar sync                    |
 | **Guest edits their answers** when rescheduling                                     | Day 10 | The manage page shows answers read-only. Editing needs a form there and a host notification ("Ada changed her answers"). Rarely needed: notes cover it.                                                                                                                                                                                                                                                                                                                         | With Phase 2 webhooks                              |

@@ -404,7 +404,8 @@ eventType, range, now, { moving })` = the ONE way free times are worked out (cac
     `transcript`/`silence`/`calls` scripts, Whisper script found by the marker in the prompt (guest name). Runbook
     step 30.
 - **Numbers:** 1,023 unit tests (+ 14 race tests on real Postgres) + 63 E2E tests + 6 smoke tests + 29 evals (16/16 on
-  Groq, Sakif, after Day 32; Day 40's 13 voice evals: first run 10 of 29 failed, design changed, rerun pending) + 53 Flutter tests (Day 36); typecheck,
+  Groq, Sakif, after Day 32; Day 40's 13 voice evals: run 1 10/29 failed → design changed; run 2 4/29 → planner steered to `proposeMove`,
+  two assertions fixed; run 3 pending) + 53 Flutter tests (Day 36); typecheck,
   lint, format, `drizzle-kit check` and build all green. 20 migrations (0000–0019).
 - **Live:** <https://meetreadyv2.vercel.app> (Vercel project `meetreadyv2`), demo booking page
   `/sakifazwad18/intro`. Neon project `meetready`, AWS US East 1, Postgres 18; a branch per preview. Set up with

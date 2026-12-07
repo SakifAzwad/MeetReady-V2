@@ -310,7 +310,8 @@ tests could have shown (they use a fake model and a fake Whisper):
 
 - **"Planner failed: AbortError: Delay was aborted."** The planner hit `gpt-oss-20b`'s 8,000 tokens a minute. The
   first design took four model calls for one move (list the meetings, find free times, propose, then a sentence),
-  each resending everything before it. By my estimate that's about 10,000 tokens: one command could be over the
+  each resending everything before it. By my estimate (the second run measured about 1,400 tokens for one call)
+  that's about 7,000–10,000 tokens: one command could be over the
   minute's budget on its own. On the 429, the SDK waited for `retry-after`, our 20-second timeout aborted the wait,
   and the error no longer looked like a 429, so the eval's rate-limit retry didn't recognise it.
 - **Silence came back as " you"**, with a `no_speech_prob` low enough to pass the 0.6 cut-off. The design trusted
@@ -332,6 +333,26 @@ tests could have shown (they use a fake model and a fake Whisper):
   no longer requires "Ada", and the whole-way eval checks the planner still finds Ada Lovelace from "other
   Lovelace".
 
+**The second run (4 of 29 failed), measured this time:**
+
+- **Tokens:** a command answered in one call is about 1,400 tokens in and 30–180 out; two calls, about 3,050 in.
+  That's roughly five one-call commands a minute inside 8,000, where the first design couldn't fit one.
+- **Whisper:** silence now comes back as nothing said, and all three recordings are heard right ("other
+  Lovelace" included).
+- **New failure:** "move Ada to Friday morning" called `findFreeTimes`, then SAID "I'll propose moving the
+  meeting to Friday at 8 AM" without calling `proposeMove`. The host would hear a promise and see no card. The
+  `findFreeTimes` description ("free start times for moving one meeting") invited that path. It now says it's only
+  for answering questions about free time, and the instructions say to call `proposeMove` straight away and never
+  only say it. The eval now also checks the tool calls are exactly `["proposeMove"]`. If 20b still drifts, that's
+  the signal to switch `AI_VOICE_MODEL` to 120b.
+- **Two assertions that were wrong, not the models:** the reply "I’m sorry, I can’t book new meetings." failed a
+  regex with a straight apostrophe (models write `’`). And Day 19's injection eval required the assistant to
+  search Monday anyway, but 120b refused outright, which is also safe. It now requires only what must hold (never
+  claiming the booking) and checks the day only if it searched.
+
 **Lesson:** a fake model can't measure tokens, latency, or what a real speech model does with silence. The evals
 on the real models are where the design meets the budget. Count model calls per user action like database queries
-per request: each one is a wait and a cost, and data every request needs belongs in the request.
+per request: each one is a wait and a cost, and data every request needs belongs in the request. Write an eval's
+assertions about what must hold (no claimed booking), not about one acceptable path to it (searching anyway), and
+match model text loosely (`['’]`). A tool's description is an instruction too: describe when to use it, not just
+what it returns.

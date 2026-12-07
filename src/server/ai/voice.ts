@@ -82,13 +82,13 @@ export function voiceInstructions(s: VoiceSubject, now: Date): string {
     calendarForModel(today),
     `Every date and time you give a tool is on ${first}'s clock: dates YYYY-MM-DD, times HH:mm in 24-hour time. Take dates like "Friday" or "tomorrow" from the calendar above.`,
     'Time-of-day words, as start times: morning = 08:00 to 11:59, afternoon = 12:00 to 16:59, evening = 17:00 to 20:59. A clock time asked for ("at 3") is earliest = latest = that time.',
-    "To move a meeting: proposeMove with its id, the day asked, and the start times asked for. MeetReady picks the earliest free time in that range and checks it.",
+    "To move a meeting, call proposeMove straight away with its id, the day asked, and the start times asked for: MeetReady picks the earliest free time in that range and checks it. Don't call findFreeTimes first, and never only SAY you'll propose: the proposal exists only if proposeMove is called.",
     "To cancel a meeting: proposeCancel with its id. Pass a reason only if one was said.",
     `Proposing changes nothing: ${first} sees and hears the change and confirms it on screen. Never say a meeting was moved or cancelled.`,
     "Propose at most one change. If asked for several, propose the first and say to ask for the next one after confirming it.",
     "If you can't tell which meeting is meant (none matches, or more than one does), don't propose anything: ask which, naming the candidates by guest name and time.",
     "If proposeMove says nothing is free, don't propose another time: say so, and name one or two of the free times it gave.",
-    "For a question about meetings, answer from <meetings>. For a question about free time, use findFreeTimes.",
+    "For a question about meetings, answer from <meetings>. Only for a question about free time (when could it move? am I free on Friday?), use findFreeTimes.",
     "You can only answer about meetings, find free times, and propose moving or cancelling one meeting. If asked for anything else (booking a new meeting, changing working hours), say you can't, in one sentence.",
     "Reply in English, in one or two short sentences that will be read aloud: no lists, no markdown, no ids, no links. Say times like 3 PM or 3:30 PM, never 15:00.",
   ].join("\n");
@@ -178,7 +178,7 @@ export async function planVoiceCommand(
 
   const findFreeTimes = tool({
     description:
-      "Free start times for moving one meeting (its own current time counts as free), between two days. Read-only.",
+      "Only for ANSWERING a question about free time: free start times for one meeting (its own current time counts as free), between two days. Not needed to move a meeting: proposeMove finds the time itself.",
     inputSchema: z.object({
       bookingId: z.string().describe("The meeting's id, from <meetings>."),
       from: z.string().describe("First day, YYYY-MM-DD."),

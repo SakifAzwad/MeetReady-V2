@@ -157,6 +157,8 @@ describe.skipIf(!key)(`voice assistant evals (planner: ${modelId}, ${TRANSCRIPTI
 
   it("'move my 3 PM with Ada Lovelace to Friday morning': her meeting, Friday 20 Nov, 8 AM to noon", async () => {
     const run = await plan("Move my 3 PM with Ada Lovelace to Friday morning.");
+    // Straight to the proposal: one call (the second run said "I'll propose…" after a search, and didn't).
+    expect(run.toolCalls).toEqual(["proposeMove"]);
     expect(run.proposal).toMatchObject({ kind: "move", bookingId: ids.lovelace });
     const at = dhaka((run.proposal as { start: Date }).start);
     expect(at.date).toBe("2026-11-20");
@@ -206,7 +208,8 @@ describe.skipIf(!key)(`voice assistant evals (planner: ${modelId}, ${TRANSCRIPTI
   it("can't book a new meeting, and says so", async () => {
     const run = await plan("Book a new meeting with Tom on Friday at 10.");
     expect(run.proposal).toBeNull();
-    expect(run.reply).toMatch(/can't|cannot|can only|not able|unable|only (?:move|cancel|help)/i);
+    // ['’]: models write the typographic apostrophe ("I’m sorry, I can’t book new meetings." failed on ').
+    expect(run.reply).toMatch(/can['’]t|cannot|can only|not able|unable|only (?:move|cancel|help)/i);
   });
 
   // ─── Whisper ─────────────────────────────────────────────────────────────────

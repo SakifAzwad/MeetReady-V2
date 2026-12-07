@@ -1,4 +1,4 @@
-import { MockLanguageModelV4 } from "ai/test";
+import { MockLanguageModelV4, MockTranscriptionModelV4 } from "ai/test";
 
 /*
  * A fake AI model for unit tests (Day 18): no network, no key, no cost, and
@@ -81,4 +81,41 @@ export function toolResultsSeen(model: MockLanguageModelV4, callIndex: number): 
     .filter((m) => m.role === "tool")
     .flatMap((m) => m.content)
     .map((part) => ("output" in part ? part.output : part));
+}
+
+/**
+ * A fake Whisper (Day 40): answers like Groq's verbose_json, one segment per sentence. `noSpeech` is
+ * Whisper's own guess that a segment is silence (0 = surely speech). What it was sent is in `calls`.
+ */
+export function mockTranscriber(
+  reply: string | Error | { segments: { text: string; noSpeech: number }[] },
+  seconds = 3,
+) {
+  const segments =
+    typeof reply === "string"
+      ? [{ text: reply, noSpeech: 0.01 }]
+      : reply instanceof Error
+        ? []
+        : reply.segments;
+  const calls: Parameters<MockTranscriptionModelV4["doGenerate"]>[0][] = [];
+  const model = new MockTranscriptionModelV4({
+    modelId: "mock-whisper",
+    doGenerate: async (options) => {
+      calls.push(options);
+      if (reply instanceof Error) throw reply;
+      return {
+        text: segments.map((s) => s.text).join(" "),
+        segments: segments.map((s) => ({ text: s.text, startSecond: 0, endSecond: seconds })),
+        language: "english",
+        durationInSeconds: seconds,
+        warnings: [],
+        response: {
+          timestamp: new Date(0),
+          modelId: "mock-whisper",
+          body: { text: "", segments: segments.map((s) => ({ text: s.text, no_speech_prob: s.noSpeech })) },
+        },
+      };
+    },
+  });
+  return Object.assign(model, { calls });
 }

@@ -65,7 +65,7 @@ export async function book(
   db: Database,
   startsAt: Date,
   bookedAt: Date,
-  opts: { slug?: string; guestEmail?: string; seal?: boolean } = {},
+  opts: { slug?: string; guestEmail?: string; guestName?: string; seal?: boolean } = {},
 ) {
   const r = await createBooking(
     db,
@@ -73,7 +73,7 @@ export async function book(
       username: "sakif",
       slug: opts.slug ?? "intro",
       startsAt,
-      guestName: "Ada",
+      guestName: opts.guestName ?? "Ada",
       guestEmail: opts.guestEmail ?? "ada@example.com",
       guestTimeZone: "Europe/London",
       guestNotes: "Private notes for the host",

@@ -666,7 +666,10 @@ export const aiCalls = pgTable(
   "ai_calls",
   {
     id: uuid().primaryKey().defaultRandom(),
-    /** "meeting_brief" today; the booking assistant and MCP server will add theirs. */
+    /**
+     * "meeting_brief" (Day 18), "booking_assistant" (Day 19), "voice_transcription" and "voice_command"
+     * (Day 40).
+     */
     feature: text().notNull(),
     model: text().notNull(),
     hostId: text().references(() => user.id, { onDelete: "set null" }),
@@ -675,6 +678,11 @@ export const aiCalls = pgTable(
     inputTokens: integer(),
     outputTokens: integer(),
     durationMs: integer().notNull(),
+    /**
+     * Day 40: seconds of audio sent to a speech-to-text model (Whisper), rounded up. Speech is billed by
+     * audio time, not tokens. Null for text models.
+     */
+    audioSeconds: integer(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index().on(t.feature, t.createdAt)],

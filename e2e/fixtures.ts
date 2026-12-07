@@ -326,7 +326,18 @@ export const fakeGroq = {
   marker: () => `ref-${randomBytes(4).toString("hex")}`,
   async script(
     marker: string,
-    script: { search?: FakeSearch | null; reply?: string; fail?: boolean; delayMs?: number },
+    script: {
+      search?: FakeSearch | null;
+      /** Day 40: several tool calls in order (the voice planner's), instead of one search. */
+      calls?: { name: string; arguments: Record<string, unknown> }[];
+      reply?: string;
+      fail?: boolean;
+      delayMs?: number;
+      /** Day 40: what the fake Whisper hears. Found by the marker in Whisper's prompt (a guest's name). */
+      transcript?: string;
+      /** Day 40: answer like Whisper does to silence. */
+      silence?: boolean;
+    },
   ) {
     const res = await fetch(`${FAKE_GROQ_URL}/__fake/groq/script`, {
       method: "POST",

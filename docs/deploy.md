@@ -989,7 +989,7 @@ release's tag can't be deleted or reused: fix it in the next version instead.
 
 ## 29. Moving bookings over the API, added on Day 39
 
-Nothing to set: no migration, no environment variable. The app's Move screen (Day 40) uses it; until then, check it
+Nothing to set: no migration, no environment variable. The app's Move screen (Day 42) uses it; until then, check it
 with Bruno (`docs/api.md`, "Trying it with Bruno"). About 5 minutes.
 
 1. **Deploy** (push Day 39). The booking page's free times now come from the same function as the API's, so first
@@ -1001,6 +1001,31 @@ with Bruno (`docs/api.md`, "Trying it with Bruno"). About 5 minutes.
    Calendar event moves. No notification on your phone (you moved it yourself).
 5. **Send Move booking again:** `200`, and no second email.
 6. Cancel the test booking.
+
+## 30. The voice assistant, added on Day 40
+
+Nothing to set: it uses the same `GROQ_API_KEY` (Production only, step 16, so previews have no voice card).
+Migration 0019 (`ai_calls.audio_seconds`, one nullable column) runs in the build. Optional: `AI_VOICE_MODEL`
+(default `openai/gpt-oss-20b`); set it to `openai/gpt-oss-120b` only if `npm run eval` says the smaller model
+plans badly. About 10 minutes.
+
+1. **Before deploying, run the evals on your laptop:** record the three clips listed in
+   `src/server/ai/voice-clips/README.md` into that folder, then `npm run eval`. The voice evals print what the model
+   did; all of them should pass on `gpt-oss-20b`.
+2. **Deploy** (push Day 40). Open <https://meetreadyv2.vercel.app/dashboard>: a **Voice assistant** card under your
+   booking link.
+3. **The microphone:** DevTools → Network → the dashboard document → Response Headers: `Permissions-Policy` has
+   `microphone=(self)`. On `/embed/…` it stays `microphone=()`.
+4. **A question:** hold the mic, say "What do I have this week?", let go. The browser asks for the microphone the
+   first time (allow it). You hear and see an answer; nothing changes.
+5. **A move:** book yourself on `/sakifazwad18/intro` (your own email, a day or two ahead), then say "Move my
+   meeting with <your name> to <a day> at <an hour inside your working hours>". Check what's on screen (You said,
+   From, To), then **Confirm move**: "Done…", the week view updates, your inbox gets "Rescheduled: …" from the guest
+   side, and your Google Calendar event moves.
+6. **Not now:** say "Cancel that meeting", then **Not now**: nothing changes, no email.
+7. **The cost log** (Neon SQL editor): `select feature, model, outcome, audio_seconds, input_tokens, duration_ms
+from ai_calls where feature like 'voice%' order by created_at desc limit 6;` One `voice_transcription` row
+   (Whisper, seconds of audio) and one `voice_command` row (the planner, tokens) per command. No text.
 
 ## Afterwards: how a change ships
 

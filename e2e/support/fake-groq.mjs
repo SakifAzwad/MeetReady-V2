@@ -18,6 +18,14 @@
  * The tool itself is NOT faked: the app runs findTimes over its real slot
  * function and real database. Only the model's words are scripted.
  *
+ *     calls:  Day 40, instead of `search`: several tool calls in order, [{ name, arguments }],
+ *             one per model request until all are made (the voice planner lists, then proposes).
+ *     transcript: Day 40, what the fake Whisper "hears" (POST /openai/v1/audio/transcriptions).
+ *             The audio is a real recording of Chrome's fake microphone (a beep); the script is
+ *             found by its marker in the request's `prompt` field, where the app lists the host's
+ *             upcoming guests (a test names its guest with the marker). `silence: true` answers
+ *             like Whisper does to silence: "Thank you." with a high no_speech_prob.
+ *
  * Requests with a JSON schema (the meeting brief, Day 18) get a fixed, valid
  * brief, so every booking with notes in any test goes through the real brief
  * job too. An assistant request with no script gets a 500: a test that forgot
@@ -26,7 +34,7 @@
 import http from "node:http";
 
 const port = Number(process.env.FAKE_GROQ_PORT ?? 3102);
-const scripts = new Map(); // marker -> { search, reply, fail }
+const scripts = new Map(); // marker -> { steps, reply, fail, delayMs, transcript, silence }
 const calls = new Map(); // marker -> number of requests
 
 // e2e/brief.spec.ts looks for this summary on the Bookings page.
@@ -66,12 +74,57 @@ http
 
     if (url.pathname === "/__fake/health") return send(res, 200, { ok: true });
     if (req.method === "POST" && url.pathname === "/__fake/groq/script") {
-      const { marker, search = null, reply = "", fail = false, delayMs = 0 } = JSON.parse(await body(req));
-      scripts.set(marker, { search, reply, fail, delayMs });
+      const {
+        marker,
+        search = null,
+        calls: toolCalls = null,
+        reply = "",
+        fail = false,
+        delayMs = 0,
+        transcript = null,
+        silence = false,
+      } = JSON.parse(await body(req));
+      // Day 19's single search is a one-call script.
+      const steps = toolCalls ?? (search ? [{ name: "findTimes", arguments: search }] : []);
+      scripts.set(marker, { steps, reply, fail, delayMs, transcript, silence });
       return send(res, 200, { ok: true });
     }
     if (url.pathname === "/__fake/groq/calls") {
       return send(res, 200, { calls: calls.get(url.searchParams.get("marker")) ?? 0 });
+    }
+
+    // Day 40: Whisper. Multipart, so the marker is searched in the raw body (it's in the `prompt` part).
+    if (req.method === "POST" && url.pathname === "/openai/v1/audio/transcriptions") {
+      const raw = await body(req);
+      const marker = [...scripts.keys()].find((m) => raw.includes(m));
+      const script = marker && scripts.get(marker);
+      if (!script || script.transcript === null) {
+        return send(res, 500, { error: { message: "No transcript scripted", type: "server_error" } });
+      }
+      calls.set(marker, (calls.get(marker) ?? 0) + 1);
+      if (script.fail) return send(res, 500, outage);
+      const text = script.silence ? " Thank you." : ` ${script.transcript}`;
+      return send(res, 200, {
+        text,
+        task: "transcribe",
+        language: "english",
+        duration: 2.4,
+        segments: [
+          {
+            id: 0,
+            seek: 0,
+            start: 0,
+            end: 2.4,
+            text,
+            tokens: [1, 2, 3],
+            temperature: 0,
+            avg_logprob: -0.2,
+            compression_ratio: 1.1,
+            no_speech_prob: script.silence ? 0.94 : 0.01,
+          },
+        ],
+        x_groq: { id: `req_fake_${Date.now()}` },
+      });
     }
 
     if (req.method === "POST" && url.pathname === "/openai/v1/chat/completions") {
@@ -95,9 +148,11 @@ http
       if (script.delayMs) await new Promise((resolve) => setTimeout(resolve, script.delayMs));
       if (script.fail) return send(res, 500, outage);
 
-      // First the search; once the tool's answer is in the conversation, the reply.
-      const searched = request.messages.some((m) => m.role === "tool");
-      if (script.search && !searched) {
+      // The tool calls in order (one per request, counted by the tool answers already in the
+      // conversation); once they've all been answered, the reply.
+      const answered = request.messages.filter((m) => m.role === "tool").length;
+      const next = script.steps[answered];
+      if (next) {
         return send(
           res,
           200,
@@ -108,7 +163,7 @@ http
                 {
                   id: `call_${calls.get(marker)}`,
                   type: "function",
-                  function: { name: "findTimes", arguments: JSON.stringify(script.search) },
+                  function: { name: next.name, arguments: JSON.stringify(next.arguments) },
                 },
               ],
             },

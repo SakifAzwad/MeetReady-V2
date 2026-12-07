@@ -17,6 +17,8 @@ import { listConnectedAssistants } from "@/server/mcp/clients";
 import { AssistantsSection } from "./assistants";
 import { CopyLinkButton } from "./copy-link-button";
 import { ShareTimes } from "./share-times";
+import { VoiceCard } from "./voice-card";
+import { voiceEnabled } from "@/server/ai/voice-deps";
 import { WeekGlance } from "./week-glance";
 import { PageTransition, Reveal } from "@/components/motion";
 
@@ -76,6 +78,9 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
           </div>
         </Card>
       </section>
+
+      {/* Day 40: only with an AI key (nothing to call otherwise). */}
+      {voiceEnabled && <VoiceCard />}
 
       <WeekGlance
         availability={availability}

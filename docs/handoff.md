@@ -1,7 +1,7 @@
-# Handoff: starting a new chat (after Day 39)
+# Handoff: starting a new chat (after Day 40)
 
-Read this first in a new chat. It replaces the long Days 1–39 conversations. Details live in `docs/day-01.md` …
-`docs/day-39.md`; the plan lives in `docs/backlog.md`.
+Read this first in a new chat. It replaces the long Days 1–40 conversations. Details live in `docs/day-01.md` …
+`docs/day-40.md`; the plan lives in `docs/backlog.md`.
 
 ## Where things stand
 
@@ -376,9 +376,36 @@ eventType, range, now, { moving })` = the ONE way free times are worked out (cac
     `onChanged` rescheduled. New problem codes `slot_unavailable` (409) and `calendar_unavailable` (503,
     `Retry-After: 30`); `not_changeable` says why (cancelled / started / switched off). `actions.move` = confirmed
     and not started. Bruno 09/10; runbook step 29.
-- **Numbers:** 969 unit tests (+ 14 race tests on real Postgres) + 60 E2E tests + 6 smoke tests + 16 evals (16/16 on
-  Groq, Sakif, after Day 32) + 53 Flutter tests (Day 36); typecheck, lint, format, `drizzle-kit check` and build all green. 19 migrations
-  (0000–0018).
+  - Voice assistant for the host (Day 40): a **Voice assistant** card on the dashboard home (only when
+    `GROQ_API_KEY` is set: `voiceEnabled` in `src/server/ai/voice-deps.ts`). Hold the mic (or tap / Space / Enter
+    to toggle; Escape discards), speak, let go. `src/components/voice/use-recorder.ts` (MediaRecorder, 32 kbps,
+    Opus/webm or AAC/mp4, mic opened per clip, 15 s max, `useCanRecord` = null on the server) and `speak.ts`
+    (browser `speechSynthesis`, LOCAL English voices only, "Read replies aloud" switch in localStorage
+    `voice-speak`). Server actions `voiceCommandAction(FormData audio)` / `confirmVoicePlanAction(token)` in
+    `dashboard/voice-actions.ts` → `src/server/ai/voice-command.ts`: type/size (512 KB) → `ai_voice_all` 200/day +
+    `ai_voice_host` 30/hour → `transcribe.ts` (Groq `whisper-large-v3-turbo` through the provider's `doGenerate`
+    for the raw verbose_json: `language: "en"`, temperature 0, prompt = host + upcoming guests + meeting types,
+    segments with `no_speech_prob` ≥ 0.6 dropped, a clip of only `SILENCE_WORDS` ("you", "Thank you.") → `no_speech`;
+    the browser also skips uploading when its loudness never passes `SILENT_RMS`, `level.ts`) → `ai_calls` row `voice_transcription`
+    (`audio_seconds`, migration 0019) → over 16 s refused → `planVoiceCommand` (`voice.ts`, `AI_VOICE_MODEL`
+    default `openai/gpt-oss-20b`, `maxRetries: 0`, at most 3 steps and STOPS at a proposal, transcript fenced in
+    `<spoken>`, the host's 20 upcoming meetings fenced in `<meetings>` (`meetingLines`: id, times, type, guest name;
+    no emails/flags), host's 14-day calendar) with tools `findFreeTimes` (slug from the booking), `proposeMove`
+    (`date` + `earliest`/`latest` START range; code picks the earliest free start, none = that day's free times
+    in the error) / `proposeCancel` = MCP's `rescheduleBookingTool` / `cancelBookingTool` with
+    `{ canAsk: true, answer: null }` (all checks, no write; MCP tool names renamed in messages); ONE proposal per command → row `voice_command` →
+    `describeProposal` (card rows + spoken question from the BOOKING ROW, `spokenTime` "tomorrow at 9:30 AM") +
+    `sealPlan` (`seal.ts`, label `meetready/voice-plan/v1`, AAD = user id, 5 min). No proposal → the model's
+    cleaned reply. Confirm: `openPlan` → `rescheduleBookingAsHost` (live Google) / `cancelBookingAsHost`, BY HAND
+    (no `byAssistant`: "Moved by you", no receipt) → `onChanged` → `after()` → `jobs.bookingChanged`; already
+    there/cancelled = done, no second job. `Permissions-Policy` `microphone=(self)` on our pages, `()` on
+    `/embed/`. Evals `voice.eval.ts` (8 planner, 5 Whisper; clips in `src/server/ai/voice-clips/`, gitignored).
+    E2E `e2e/voice.spec.ts`: Chrome `--use-fake-device-for-media-stream`, speech spied; fake Groq
+    `transcript`/`silence`/`calls` scripts, Whisper script found by the marker in the prompt (guest name). Runbook
+    step 30.
+- **Numbers:** 1,023 unit tests (+ 14 race tests on real Postgres) + 63 E2E tests + 6 smoke tests + 29 evals (16/16 on
+  Groq, Sakif, after Day 32; Day 40's 13 voice evals: first run 10 of 29 failed, design changed, rerun pending) + 53 Flutter tests (Day 36); typecheck,
+  lint, format, `drizzle-kit check` and build all green. 20 migrations (0000–0019).
 - **Live:** <https://meetreadyv2.vercel.app> (Vercel project `meetreadyv2`), demo booking page
   `/sakifazwad18/intro`. Neon project `meetready`, AWS US East 1, Postgres 18; a branch per preview. Set up with
   `docs/deploy.md`.
@@ -392,14 +419,15 @@ eventType, range, now, { moving })` = the ONE way free times are worked out (cac
    Product Engineer role at a voice-first AI startup (a voice layer on top of AI tools and agents; they want LLM
    APIs, tool calling, agents, realtime voice). The application links MeetReady and says he'd build the AI layer
    to be ready for voice.
-   - **Day 40: a voice assistant for the host, on the dashboard.** Hold a mic button, say "Move my 3 PM with Ada
-     to Friday morning". Speech to text with Groq Whisper (`whisper-large-v3-turbo`, same `GROQ_API_KEY`). The
-     model plans with the existing MCP tool functions (list bookings, find free times, move, cancel), the plan is
-     read back aloud, and **nothing changes until Sakif confirms** (the same rule as MCP). Spoken replies; logged in
-     `ai_calls`; its own `LIMITS` lines; evals; a fake for E2E. Plan with open questions first (proposed in the
-     Day 40 chat, waiting for "go").
-   - **Day 41: voice on the guest's booking assistant** ("Tell us when suits you"): a mic button, Whisper, the
-     existing assistant, and the reply read aloud.
+   - **Day 40 (done): a voice assistant for the host, on the dashboard** (above). Before deploying: Sakif records
+     the 3 clips (`src/server/ai/voice-clips/README.md`) and runs `npm run eval`; if `gpt-oss-20b` plans badly, set
+     `AI_VOICE_MODEL=openai/gpt-oss-120b` on Vercel.
+   - **Next: Day 41: voice on the guest's booking assistant** ("Tell us when suits you"): a mic button, Whisper, the
+     existing assistant, and the reply read aloud. Reuse `use-recorder.ts`, `speak.ts` and `transcribe.ts` (all
+     generic). Decide first: per-IP limits for an anonymous mic (the guest page is public), the Whisper prompt
+     (the host's name and meeting type only: never other guests' names on a public page), the embed (its
+     `Permissions-Policy` says `microphone=()`; a framed widget would also need the site's `allow="microphone"`),
+     and other languages (the guest assistant answers in the guest's language; Whisper is pinned to English).
    - **Day 42: the app half of 1.1.0** (the plan that was Day 40, unchanged): Move button from `actions.move`; Move
      screen (week strip, one free-times request per Monday-start week on the host's clock, confirm dialog with the
      host's AND the guest's time); handle `slot_unavailable` (reload), `not_changeable` (back, show `detail`),
@@ -464,7 +492,8 @@ eventType, range, now, { moving })` = the ONE way free times are worked out (cac
   `RESEND_API_KEY`, `EMAIL_FROM`, `DEMO_BOOKING_PATH`, `NEXT_PUBLIC_SENTRY_DSN` (+ build-time `SENTRY_ORG`,
   `SENTRY_PROJECT`, `SENTRY_AUTH_TOKEN`), `KV_REST_API_URL` + `KV_REST_API_TOKEN` (or the `UPSTASH_REDIS_REST_*`
   names; both or neither), `INNGEST_EVENT_KEY` + `INNGEST_SIGNING_KEY` + `INNGEST_SERVE_ORIGIN` (Production; or `INNGEST_DEV=1`
-  locally), `GROQ_API_KEY` (Production; unset = AI off) + optional `AI_MODEL`.
+  locally), `GROQ_API_KEY` (Production; unset = AI off) + optional `AI_MODEL` and `AI_VOICE_MODEL` (Day 40,
+  default `openai/gpt-oss-20b`).
   Optional `MCP_ALLOW_DCR=1` (Day 21; off = CIMD only).
   E2E only: `GOOGLE_CALENDAR_API_URL`, `GOOGLE_REVOKE_URL` (a fake Google on :3101), `GROQ_BASE_URL` (a fake Groq
   on :3102; E2E sets `GROQ_API_KEY` to a placeholder, so AI is on there). Local dev uses the Neon `dev` branch, never `production`.
@@ -662,6 +691,16 @@ eventType, range, now, { moving })` = the ONE way free times are worked out (cac
   Installation ID (`message.fid`, FID mode on in the manifest); the registration-token APIs are deprecated and
   must not be mixed in (Day 36 story 7). Code that can run before Dart
   (FCM waking a closed app) needs native config (`google-services.json`), not Dart options.
+- **Voice (Day 40):** a model may PROPOSE, a person confirms with a click; the confirm token never reaches the
+  model. What's read back comes from the database, never the model's text. A new browser capability (mic, camera)
+  starts with `security-headers.ts` (Day 40 story 1: `microphone=()` would have looked like "the user said no").
+  Reused functions bring their vocabulary: rename tool names in messages for a new caller (story 4). On the server,
+  a browser capability is "unknown" (null), not false (story 5). Check who imports a module before importing from
+  it: `src/server/ai/index.ts` ← jobs, so wiring that needs jobs lives in `voice-deps.ts` (story 3). A browser test
+  that presses a button waits for `toBeEnabled()` (hydration). Count model calls per user action: data every
+  command needs goes in the prompt, choices without language are code's, and a run stops when its outcome is known
+  (story 7: four calls per move blew 8,000 tokens a minute). `E2E_SKIP_BUILD=0` still SKIPS the build (any value
+  does): unset it to rebuild.
 - **Free times have ONE implementation (Day 39):** `findFreeTimes`. A new screen that shows times calls it; never
   copy its steps (three copies had drifted). Reads use cached Google; writes (book, move) re-check live under the
   locks. Errors an API client acts on get their own `code` (`slot_unavailable` = reload times).

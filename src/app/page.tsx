@@ -365,6 +365,12 @@ const AI_FEATURES = [
       "the guest's text is fenced off as data and the model has no tools. Its reply must match a schema, is cleaned in code before anyone sees it, and is labelled as written by AI.",
   },
   {
+    title: "Say it to your dashboard",
+    body: "Hold the mic and say “move my 3 PM with Ada to Friday morning”. MeetReady finds the meeting and a free time, then reads the change back to you.",
+    guardrail:
+      "speech becomes text, and the model can only propose one change, already checked. What you see and hear comes from MeetReady's own records, and nothing changes until you press Confirm.",
+  },
+  {
     title: "Book from Claude",
     body: "Connect MeetReady to Claude (or any MCP client) and ask “what's my week?”, or have it book, move or cancel a meeting.",
     guardrail:
@@ -437,7 +443,7 @@ const FAQ: { q: string; a: string; link?: { href: string; label: string } }[] = 
   },
   {
     q: "What does the AI see?",
-    a: "Only what each feature needs. For the brief: the guest's first name, the meeting type, and their notes and answers. For finding a time: what the guest typed and their timezone. It runs on Groq, which doesn't train on it. Without AI everything else still works.",
+    a: "Only what each feature needs. For the brief: the guest's first name, the meeting type, and their notes and answers. For finding a time: what the guest typed and their timezone. For your voice assistant: your recording, your upcoming meetings' times, types and guests' names (never their emails, notes or answers), and nothing is kept. It runs on Groq, which doesn't train on it. Without AI everything else still works.",
   },
   {
     q: "Can I put it on my own website?",

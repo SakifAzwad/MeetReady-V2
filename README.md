@@ -20,6 +20,10 @@ their own words, and the host can book or check meetings from Claude.
 - **An AI booking assistant that can't make up times.** The model turns the guest's sentence into a search. Code
   checks the search and runs it through the slot function. Suggested times come from the tool's results, never from
   the model's text. ([Day 19](docs/day-19.md), [Day 20](docs/day-20.md))
+- **A voice assistant that proposes, and a person confirms.** Hold the mic on the dashboard and say "move my 3 PM
+  with Ada to Friday morning". Whisper turns it into text, and a model plans with the same tool functions Claude
+  uses over MCP, run in "ask first" mode, so every check runs and nothing is written. What's read back comes from
+  the database, and Confirm is a click carrying a sealed, five-minute plan the model never sees. ([Day 40](docs/day-40.md))
 - **An MCP server, so Claude can read, book, move and cancel meetings.** MeetReady is its own OAuth 2.1 server, with
   Client ID Metadata Documents, PKCE, tokens bound to the server and rotating refresh tokens. Where the client
   supports it, every change needs a confirm form that the model can't fill in.
@@ -34,7 +38,7 @@ their own words, and the host can book or check meetings from Claude.
 - **AI meeting briefs with five layers of protection against prompt injection,** plus a cost log for every call
   and evals against the real model. ([Day 18](docs/day-18.md))
 - **Production work around the core.** Google Calendar sync with Meet links, background jobs with retries, rate
-  limits, and Sentry with a privacy scrubber. About 960 unit tests, 60 browser tests and 53 Flutter tests run in
+  limits, and Sentry with a privacy scrubber. About 1,000 unit tests, 63 browser tests and 53 Flutter tests run in
   CI.
   ([Days 11–17](#design-notes))
 
@@ -163,11 +167,12 @@ background jobs with retries, so a booking is saved first and a slow service can
 
 ## AI features
 
-| Feature                                       | What the model does                                                                                                                    | What code does                                                                                                                       | Docs                                                                         |
-| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
-| **Meeting brief** for the host                | Writes a summary, an agenda and what to prepare                                                                                        | Structured output checked with Zod, guest text treated as data, a cost log for every call                                            | [Day 18](docs/day-18.md)                                                     |
-| **Booking assistant** for guests              | Turns "Wednesday morning, I'm in London" into a search                                                                                 | Checks the search, runs the slot function, returns up to three real times. Suggests only, never books                                | [Day 19](docs/day-19.md), [Day 20](docs/day-20.md)                           |
-| **MCP server** for Claude, ChatGPT and others | Calls `list_event_types`, `find_free_times`, `list_bookings`, `get_booking`, `book_meeting`, `reschedule_booking` and `cancel_booking` | OAuth scopes for reading and changing, the booking page's own rules, a confirm form per change, safe retries, cleaned text to guests | [Day 21](docs/day-21.md), [Day 22](docs/day-22.md), [Day 24](docs/day-24.md) |
+| Feature                                       | What the model does                                                                                                                    | What code does                                                                                                                                     | Docs                                                                         |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| **Meeting brief** for the host                | Writes a summary, an agenda and what to prepare                                                                                        | Structured output checked with Zod, guest text treated as data, a cost log for every call                                                          | [Day 18](docs/day-18.md)                                                     |
+| **Booking assistant** for guests              | Turns "Wednesday morning, I'm in London" into a search                                                                                 | Checks the search, runs the slot function, returns up to three real times. Suggests only, never books                                              | [Day 19](docs/day-19.md), [Day 20](docs/day-20.md)                           |
+| **Voice assistant** for the host              | Picks the meeting and the day from what Whisper heard; proposes a move (a range of times) or a cancel, usually in one call             | Picks the free time, runs every check before a proposal, one change at most, reads it back from the database, a sealed plan and a click to confirm | [Day 40](docs/day-40.md)                                                     |
+| **MCP server** for Claude, ChatGPT and others | Calls `list_event_types`, `find_free_times`, `list_bookings`, `get_booking`, `book_meeting`, `reschedule_booking` and `cancel_booking` | OAuth scopes for reading and changing, the booking page's own rules, a confirm form per change, safe retries, cleaned text to guests               | [Day 21](docs/day-21.md), [Day 22](docs/day-22.md), [Day 24](docs/day-24.md) |
 
 Models run on Groq through the Vercel AI SDK. Unit tests use a scripted fake model and the browser tests use a fake
 Groq server, so CI never calls a real model. `npm run eval` checks the prompts against the real one.
@@ -349,6 +354,11 @@ Each day of the build has its own write-up with the decisions, the reasons and t
   move and a repeat-safe move endpoint (a retry after a lost answer emails nobody twice), with error codes the app
   acts on. Three copies of the free-times logic (booking page, booking assistant, MCP) merged into one function
   first, so the app's didn't become a fourth.
+- [Day 40: A voice assistant for the host](docs/day-40.md): hold the mic on the dashboard and say what to change.
+  Groq Whisper with silence dropped by Whisper's own `no_speech_prob` and spellings primed with the host's guests,
+  a smaller, faster planner model with its own free-plan quota, the MCP tool functions run in "ask first" mode, one
+  proposal read back from the database, a sealed plan confirmed by a click, and replies spoken by the device's own
+  voice. Plus why the microphone was blocked by our own security header.
 - [Deploying](docs/deploy.md): the runbook for Vercel + Neon (branch per preview), Google, Resend and GitHub.
 - [Backlog](docs/backlog.md): everything not built yet, with the reason and when it fits.
 - [Handoff](docs/handoff.md): one-page summary of the state, conventions and gotchas, for picking the work up fresh.

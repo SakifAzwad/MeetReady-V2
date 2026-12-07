@@ -16,9 +16,11 @@ import type { BriefDeps } from "./briefs";
  */
 
 // baseURL is undefined (= Groq's own) everywhere except the E2E tests, which point it at a fake (Day 20).
-const model = env.GROQ_API_KEY
-  ? createGroq({ apiKey: env.GROQ_API_KEY, baseURL: env.GROQ_BASE_URL })(env.AI_MODEL)
+/** Day 40: the provider itself, for the voice wiring (voice-deps.ts), which also needs Whisper. */
+export const groq = env.GROQ_API_KEY
+  ? createGroq({ apiKey: env.GROQ_API_KEY, baseURL: env.GROQ_BASE_URL })
   : null;
+const model = groq ? groq(env.AI_MODEL) : null;
 
 export const briefDeps: BriefDeps = {
   db,

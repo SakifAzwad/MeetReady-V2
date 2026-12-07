@@ -53,3 +53,19 @@ describe("framing (Day 27)", () => {
     }
   });
 });
+
+describe("microphone (Day 40)", () => {
+  it.each(["/dashboard", "/", "/sakifazwad18/intro"])("%s may ask for the mic itself", (path) => {
+    // Before Day 40 it was microphone=(): getUserMedia then fails at once, before any prompt, with a
+    // NotAllowedError that looks exactly like the person saying no.
+    expect(headersFor(path).get("permissions-policy")).toBe(
+      "camera=(), microphone=(self), geolocation=(), payment=()",
+    );
+  });
+
+  it("the embed never can: a site framing the widget mustn't ask for a mic in MeetReady's name", () => {
+    expect(headersFor("/embed/a/b").get("permissions-policy")).toBe(
+      "camera=(), microphone=(), geolocation=(), payment=()",
+    );
+  });
+});

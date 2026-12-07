@@ -7,7 +7,9 @@
  *  - nosniff: the browser trusts our Content-Type instead of guessing.
  *  - Referrer-Policy: other sites see only our origin, never a full path.
  *    (The manage page goes further: no referrer at all, set in its metadata.)
- *  - Permissions-Policy: the app never uses the camera, mic or location.
+ *  - Permissions-Policy: the app never uses the camera, location or payments. The microphone only
+ *    on our own pages (Day 40: the host's voice assistant), never inside the embed: a site framing
+ *    the booking widget must not be able to ask for a mic in MeetReady's name.
  * HTTPS (HSTS) is enforced by Vercel on its domains.
  *
  * Why framing /embed/… by ANY site is safe (Day 27): the embed page does
@@ -35,8 +37,17 @@ export const EMBED_SEGMENT = "embed";
 const COMMON: Header[] = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
 ];
+
+/** Day 40: `microphone=(self)` lets our own pages ask for the mic (the browser still asks the person). */
+const OWN_PAGE_PERMISSIONS: Header = {
+  key: "Permissions-Policy",
+  value: "camera=(), microphone=(self), geolocation=(), payment=()",
+};
+const EMBED_PERMISSIONS: Header = {
+  key: "Permissions-Policy",
+  value: "camera=(), microphone=(), geolocation=(), payment=()",
+};
 
 /** Nobody may frame these pages. X-Frame-Options for old browsers that ignore CSP's frame-ancestors. */
 const NO_FRAMING: Header[] = [
@@ -58,6 +69,6 @@ const ANY_FRAMING: Header[] = [{ key: "Content-Security-Policy", value: "frame-a
  */
 export const SECURITY_HEADER_RULES: HeaderRule[] = [
   // Everything except /embed/… (the lookahead is case-insensitive: Next matches sources that way).
-  { source: `/:path((?!${EMBED_SEGMENT}/).*)`, headers: [...NO_FRAMING, ...COMMON] },
-  { source: `/${EMBED_SEGMENT}/:path*`, headers: [...ANY_FRAMING, ...COMMON] },
+  { source: `/:path((?!${EMBED_SEGMENT}/).*)`, headers: [...NO_FRAMING, ...COMMON, OWN_PAGE_PERMISSIONS] },
+  { source: `/${EMBED_SEGMENT}/:path*`, headers: [...ANY_FRAMING, ...COMMON, EMBED_PERMISSIONS] },
 ];

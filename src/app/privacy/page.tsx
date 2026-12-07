@@ -56,6 +56,19 @@ export default function PrivacyPage() {
             assistant you allowed, what it may do, and its sign-in tokens (the long-lived ones only in a
             scrambled, hashed form). Disconnect it on your dashboard at any time: it stops working at once.
           </li>
+          <li id="voice-assistant">
+            <strong>If you use the voice assistant on your dashboard:</strong> while you hold the button, your
+            browser records your voice and sends the recording to Groq, with your name and the names of your
+            upcoming guests and meeting types (so their spellings come out right), to turn it into text. The
+            text then goes to Groq&apos;s model, which can see your upcoming meetings (times, meeting types
+            and guests&apos; names; never their email addresses, notes or answers) and your free times, to
+            work out what you asked for. It can&apos;t change anything: a move or a cancellation happens only
+            when you press Confirm, and the guest is then emailed as if you&apos;d used the Move or Cancel
+            button. MeetReady keeps neither the recording nor the text, only that a request was made, how long
+            it took and how many seconds of audio it was. The same Groq terms apply: no training, not kept
+            (Zero Data Retention). Replies are read aloud by your own device&apos;s voice, so their words
+            don&apos;t leave your device for that.
+          </li>
           <li id="mobile-app">
             <strong>If you use the MeetReady app on your phone:</strong> after you sign in and approve it, it
             shows your meeting types and bookings, including guests&apos; names, email addresses, notes and
@@ -135,7 +148,10 @@ export default function PrivacyPage() {
             account (see above). It can then read your booking, including your notes and answers, when the
             host asks it about your meeting. A host can also book, move or cancel a meeting with you through
             it: you&apos;ll get an email from MeetReady saying the host did it, and for a booked or moved
-            meeting you can reschedule or cancel from there.
+            meeting you can reschedule or cancel from there. If the host uses MeetReady&apos;s voice
+            assistant, your name, the meeting type and its time are sent to Groq while working out what the
+            host asked for (never your email address, notes or answers); nothing is changed until the host
+            confirms.
           </li>
           <li>
             <strong>If the host uses webhooks:</strong> your booking&apos;s time, your name, email and

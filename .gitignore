@@ -46,3 +46,7 @@ next-env.d.ts
 
 # AI eval output
 *.log
+
+# Day 40: Sakif's voice recordings for the evals stay on his laptop (src/server/ai/voice-clips/README.md).
+/src/server/ai/voice-clips/*
+!/src/server/ai/voice-clips/README.md

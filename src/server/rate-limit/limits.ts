@@ -60,6 +60,15 @@ export const LIMITS = {
   ai_assistant_team: { tokens: 200, windowMs: 24 * 60 * MINUTE },
   ai_assistant_all: { tokens: 100, windowMs: 24 * 60 * MINUTE },
   /**
+   * The host's voice assistant (Day 40): each command is one Whisper call and one to three calls to the
+   * voice model (a move or cancel is one). Per host: plenty for a person talking, a wall for a stuck button
+   * or a script with a stolen session. For the app: 200 a day is at most 600 model calls, inside the voice
+   * model's free daily request cap (1,000, its own, separate from AI_MODEL's), and 200 Whisper requests of
+   * 10 billed seconds each, far under the free plan's audio allowance.
+   */
+  ai_voice_host: { tokens: 30, windowMs: 60 * MINUTE },
+  ai_voice_all: { tokens: 200, windowMs: 24 * 60 * MINUTE },
+  /**
    * The MCP server (Day 21): tool calls per host, from all their connected
    * assistants together. An assistant may call several tools for one question,
    * and find_free_times computes up to two weeks of slots, so this is generous

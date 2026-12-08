@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Resend } from "resend";
 
@@ -99,10 +99,14 @@ export function createOutboxSender(dir: string): EmailSender {
     async send(m) {
       await mkdir(dir, { recursive: true });
       const base = path.join(dir, `${Date.now()}-${m.to.replace(/[^a-z0-9]+/gi, "_")}`);
-      // The .ics first, the .html last: whoever reads the folder (you, or the
-      // E2E tests) looks for .html files, so an email is never seen half-written.
+      // The .ics first, the .html last: whoever reads the folder (you, or the E2E
+      // tests) looks for .html files. And the .html is written under another name,
+      // then renamed: writeFile creates the file empty and fills it, so a reader
+      // polling the folder could read "" (it did, in CI after Day 40). A rename on
+      // the same disk is atomic: the .html appears complete or not at all.
       if (m.ics) await writeFile(`${base}.ics`, m.ics.content);
-      await writeFile(`${base}.html`, m.html);
+      await writeFile(`${base}.html.part`, m.html);
+      await rename(`${base}.html.part`, `${base}.html`);
       console.warn(`[email] No RESEND_API_KEY: saved "${m.subject}" to ${m.to} as ${base}.html`);
     },
   };

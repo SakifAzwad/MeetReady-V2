@@ -39,7 +39,7 @@ describe("the agreed limits", () => {
       ai_assistant_team: { tokens: 200, windowMs: 24 * 60 * MIN },
       ai_assistant_all: { tokens: 100, windowMs: 24 * 60 * MIN },
       ai_voice_host: { tokens: 30, windowMs: 60 * MIN },
-      ai_voice_all: { tokens: 200, windowMs: 24 * 60 * MIN },
+      ai_voice_all: { tokens: 60, windowMs: 24 * 60 * MIN },
       mcp_host: { tokens: 120, windowMs: 10 * MIN },
       mcp_book_host: { tokens: 20, windowMs: 24 * 60 * MIN },
       mcp_change_host: { tokens: 20, windowMs: 24 * 60 * MIN },

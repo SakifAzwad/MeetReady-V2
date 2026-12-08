@@ -1005,13 +1005,12 @@ with Bruno (`docs/api.md`, "Trying it with Bruno"). About 5 minutes.
 ## 30. The voice assistant, added on Day 40
 
 Nothing to set: it uses the same `GROQ_API_KEY` (Production only, step 16, so previews have no voice card).
-Migration 0019 (`ai_calls.audio_seconds`, one nullable column) runs in the build. Optional: `AI_VOICE_MODEL`
-(default `openai/gpt-oss-20b`); set it to `openai/gpt-oss-120b` only if `npm run eval` says the smaller model
-plans badly. About 10 minutes.
+Migration 0019 (`ai_calls.audio_seconds`, one nullable column) runs in the build. `AI_VOICE_MODEL` isn't needed:
+the default is `openai/gpt-oss-120b` (the smaller 20b picked wrong days in the evals). About 10 minutes.
 
 1. **Before deploying, run the evals on your laptop:** record the three clips listed in
    `src/server/ai/voice-clips/README.md` into that folder, then `npm run eval`. The voice evals print what the model
-   did; all of them should pass on `gpt-oss-20b`.
+   did; all of them should pass.
 2. **Deploy** (push Day 40). Open <https://meetreadyv2.vercel.app/dashboard>: a **Voice assistant** card under your
    booking link.
 3. **The microphone:** DevTools → Network → the dashboard document → Response Headers: `Permissions-Policy` has

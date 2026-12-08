@@ -355,10 +355,11 @@ Each day of the build has its own write-up with the decisions, the reasons and t
   acts on. Three copies of the free-times logic (booking page, booking assistant, MCP) merged into one function
   first, so the app's didn't become a fourth.
 - [Day 40: A voice assistant for the host](docs/day-40.md): hold the mic on the dashboard and say what to change.
-  Groq Whisper with silence dropped by Whisper's own `no_speech_prob` and spellings primed with the host's guests,
-  a smaller, faster planner model with its own free-plan quota, the MCP tool functions run in "ask first" mode, one
-  proposal read back from the database, a sealed plan confirmed by a click, and replies spoken by the device's own
-  voice. Plus why the microphone was blocked by our own security header.
+  Groq Whisper (silence caught in the browser and by Whisper's own `no_speech_prob`, spellings primed with the
+  host's guests), the MCP tool functions run in "ask first" mode, one model call per change, one proposal read back
+  from the database, a sealed plan confirmed by a click, and replies spoken by the device's own voice. Plus three
+  eval runs on the real models that changed the design (and the model), and why our own security header blocked
+  the microphone.
 - [Deploying](docs/deploy.md): the runbook for Vercel + Neon (branch per preview), Google, Resend and GitHub.
 - [Backlog](docs/backlog.md): everything not built yet, with the reason and when it fits.
 - [Handoff](docs/handoff.md): one-page summary of the state, conventions and gotchas, for picking the work up fresh.

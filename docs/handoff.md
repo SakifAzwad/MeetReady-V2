@@ -382,13 +382,13 @@ eventType, range, now, { moving })` = the ONE way free times are worked out (cac
     Opus/webm or AAC/mp4, mic opened per clip, 15 s max, `useCanRecord` = null on the server) and `speak.ts`
     (browser `speechSynthesis`, LOCAL English voices only, "Read replies aloud" switch in localStorage
     `voice-speak`). Server actions `voiceCommandAction(FormData audio)` / `confirmVoicePlanAction(token)` in
-    `dashboard/voice-actions.ts` → `src/server/ai/voice-command.ts`: type/size (512 KB) → `ai_voice_all` 200/day +
+    `dashboard/voice-actions.ts` → `src/server/ai/voice-command.ts`: type/size (512 KB) → `ai_voice_all` 60/day (120b's quota is shared: 400 + 400 + 180 ≤ 1,000) +
     `ai_voice_host` 30/hour → `transcribe.ts` (Groq `whisper-large-v3-turbo` through the provider's `doGenerate`
     for the raw verbose_json: `language: "en"`, temperature 0, prompt = host + upcoming guests + meeting types,
     segments with `no_speech_prob` ≥ 0.6 dropped, a clip of only `SILENCE_WORDS` ("you", "Thank you.") → `no_speech`;
     the browser also skips uploading when its loudness never passes `SILENT_RMS`, `level.ts`) → `ai_calls` row `voice_transcription`
     (`audio_seconds`, migration 0019) → over 16 s refused → `planVoiceCommand` (`voice.ts`, `AI_VOICE_MODEL`
-    default `openai/gpt-oss-20b`, `maxRetries: 0`, at most 3 steps and STOPS at a proposal, transcript fenced in
+    default `openai/gpt-oss-120b` (20b picked wrong DAYS in the evals), `maxRetries: 0`, at most 3 steps and STOPS at a proposal, transcript fenced in
     `<spoken>`, the host's 20 upcoming meetings fenced in `<meetings>` (`meetingLines`: id, times, type, guest name;
     no emails/flags), host's 14-day calendar) with tools `findFreeTimes` (slug from the booking), `proposeMove`
     (`date` + `earliest`/`latest` START range; code picks the earliest free start, none = that day's free times
@@ -403,9 +403,9 @@ eventType, range, now, { moving })` = the ONE way free times are worked out (cac
     E2E `e2e/voice.spec.ts`: Chrome `--use-fake-device-for-media-stream`, speech spied; fake Groq
     `transcript`/`silence`/`calls` scripts, Whisper script found by the marker in the prompt (guest name). Runbook
     step 30.
-- **Numbers:** 1,023 unit tests (+ 14 race tests on real Postgres) + 63 E2E tests + 6 smoke tests + 29 evals (16/16 on
+- **Numbers:** 1,025 unit tests (+ 14 race tests on real Postgres) + 63 E2E tests + 6 smoke tests + 29 evals (16/16 on
   Groq, Sakif, after Day 32; Day 40's 13 voice evals: run 1 10/29 failed → design changed; run 2 4/29 → planner steered to `proposeMove`,
-  two assertions fixed; run 3 pending) + 53 Flutter tests (Day 36); typecheck,
+  two assertions fixed; run 3 5/29, 20b picked wrong days → voice on 120b; run 4 pending) + 53 Flutter tests (Day 36); typecheck,
   lint, format, `drizzle-kit check` and build all green. 20 migrations (0000–0019).
 - **Live:** <https://meetreadyv2.vercel.app> (Vercel project `meetreadyv2`), demo booking page
   `/sakifazwad18/intro`. Neon project `meetready`, AWS US East 1, Postgres 18; a branch per preview. Set up with
@@ -421,8 +421,7 @@ eventType, range, now, { moving })` = the ONE way free times are worked out (cac
    APIs, tool calling, agents, realtime voice). The application links MeetReady and says he'd build the AI layer
    to be ready for voice.
    - **Day 40 (done): a voice assistant for the host, on the dashboard** (above). Before deploying: Sakif records
-     the 3 clips (`src/server/ai/voice-clips/README.md`) and runs `npm run eval`; if `gpt-oss-20b` plans badly, set
-     `AI_VOICE_MODEL=openai/gpt-oss-120b` on Vercel.
+     the 3 clips (`src/server/ai/voice-clips/README.md`, done) and runs `npm run eval` (run 4 pending, on 120b).
    - **Next: Day 41: voice on the guest's booking assistant** ("Tell us when suits you"): a mic button, Whisper, the
      existing assistant, and the reply read aloud. Reuse `use-recorder.ts`, `speak.ts` and `transcribe.ts` (all
      generic). Decide first: per-IP limits for an anonymous mic (the guest page is public), the Whisper prompt
@@ -494,7 +493,7 @@ eventType, range, now, { moving })` = the ONE way free times are worked out (cac
   `SENTRY_PROJECT`, `SENTRY_AUTH_TOKEN`), `KV_REST_API_URL` + `KV_REST_API_TOKEN` (or the `UPSTASH_REDIS_REST_*`
   names; both or neither), `INNGEST_EVENT_KEY` + `INNGEST_SIGNING_KEY` + `INNGEST_SERVE_ORIGIN` (Production; or `INNGEST_DEV=1`
   locally), `GROQ_API_KEY` (Production; unset = AI off) + optional `AI_MODEL` and `AI_VOICE_MODEL` (Day 40,
-  default `openai/gpt-oss-20b`).
+  default `openai/gpt-oss-120b`).
   Optional `MCP_ALLOW_DCR=1` (Day 21; off = CIMD only).
   E2E only: `GOOGLE_CALENDAR_API_URL`, `GOOGLE_REVOKE_URL` (a fake Google on :3101), `GROQ_BASE_URL` (a fake Groq
   on :3102; E2E sets `GROQ_API_KEY` to a placeholder, so AI is on there). Local dev uses the Neon `dev` branch, never `production`.
@@ -702,6 +701,8 @@ eventType, range, now, { moving })` = the ONE way free times are worked out (cac
   command needs goes in the prompt, choices without language are code's, and a run stops when its outcome is known
   (story 7: four calls per move blew 8,000 tokens a minute). `E2E_SKIP_BUILD=0` still SKIPS the build (any value
   does): unset it to rebuild.
+- **Files another process polls for appear complete (Day 40 story 8):** write under another name, then `rename`
+  (atomic on one disk). The E2E outbox writes `….html.part`, then renames: `writeFile` alone let a test read "".
 - **Free times have ONE implementation (Day 39):** `findFreeTimes`. A new screen that shows times calls it; never
   copy its steps (three copies had drifted). Reads use cached Google; writes (book, move) re-check live under the
   locks. Errors an API client acts on get their own `code` (`slot_unavailable` = reload times).

@@ -81,11 +81,12 @@ export function parseEnv(source: Record<string, string | undefined>) {
       GROQ_API_KEY: emptyAsUnset(z.string().min(1).optional()),
       AI_MODEL: emptyAsUnset(z.string().min(1).default("openai/gpt-oss-120b")),
       /**
-       * Day 40: the model the host's voice assistant plans with. A smaller, faster one than AI_MODEL: a
-       * spoken command waits on it, and Groq's free limits are per model, so voice doesn't spend the
-       * briefs' and the booking assistant's daily requests. Chosen by the evals (npm run eval).
+       * Day 40: the model the host's voice assistant plans with, chosen by the evals (npm run eval).
+       * openai/gpt-oss-20b was tried first (faster, its own free quota) and picked the wrong DAY in three
+       * runs ("Friday" → a Tuesday), so it's the same model as AI_MODEL. Kept separate so a smaller model
+       * can be tried again by changing only this.
        */
-      AI_VOICE_MODEL: emptyAsUnset(z.string().min(1).default("openai/gpt-oss-20b")),
+      AI_VOICE_MODEL: emptyAsUnset(z.string().min(1).default("openai/gpt-oss-120b")),
       /**
        * Day 20: where Groq's API lives. Unset = the real one. Only the E2E tests set it, to a local
        * fake Groq (e2e/support/fake-groq.mjs), so CI never calls a real model. Like the Google URLs.

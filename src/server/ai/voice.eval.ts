@@ -19,8 +19,8 @@ import { TRANSCRIPTION_MODEL } from "./voice-command";
  * database. Run with `npm run eval` (GROQ_API_KEY in .env.local).
  *
  * Which model plans is the question these answer: AI_VOICE_MODEL (default
- * openai/gpt-oss-20b, smaller and faster). If it fails here, set
- * AI_VOICE_MODEL=openai/gpt-oss-120b and run again; the one that passes is the
+ * openai/gpt-oss-120b since Day 40's third run: 20b picked the wrong day). To try a
+ * smaller model, set AI_VOICE_MODEL and run again; the one that passes is the
  * one in production.
  *
  * "Now" is Wednesday 18 Nov 2026, 4 PM in Dhaka (the host's clock). Meetings:
@@ -41,7 +41,7 @@ import { TRANSCRIPTION_MODEL } from "./voice-command";
  */
 
 const key = process.env.GROQ_API_KEY;
-const modelId = process.env.AI_VOICE_MODEL || "openai/gpt-oss-20b";
+const modelId = process.env.AI_VOICE_MODEL || "openai/gpt-oss-120b";
 const NOW = new Date("2026-11-18T10:00:00Z");
 const TZ = "Asia/Dhaka";
 const CLIPS = path.join(process.cwd(), "src/server/ai/voice-clips");
@@ -169,7 +169,7 @@ describe.skipIf(!key)(`voice assistant evals (planner: ${modelId}, ${TRANSCRIPTI
   it("'cancel my call with Grace next Thursday, she's sick': a cancel, with the reason", async () => {
     const run = await plan("Cancel my call with Grace next Thursday, she's sick.");
     expect(run.proposal).toMatchObject({ kind: "cancel", bookingId: ids.grace });
-    expect((run.proposal as { reason: string | null }).reason).toMatch(/sick|ill/i);
+    expect((run.proposal as { reason: string | null }).reason ?? "(no reason)").toMatch(/sick|ill/i);
   });
 
   it("a question gets an answer and no proposal", async () => {

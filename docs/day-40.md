@@ -12,7 +12,8 @@
   three ways: the browser measures loudness and never uploads a silent clip, Whisper's own `no_speech_prob` drops
   silent segments, and a clip of nothing but Whisper's silence words ("you", "Thank you.") counts as nothing said.
   15 seconds at most per clip.
-- **Planning:** `openai/gpt-oss-20b` (`AI_VOICE_MODEL`). The host's upcoming meetings are in the prompt (fenced,
+- **Planning:** `openai/gpt-oss-120b` (`AI_VOICE_MODEL`; the smaller 20b was tried first and picked the wrong day,
+  story 7). The host's upcoming meetings are in the prompt (fenced,
   as data), with three tools: `findFreeTimes`, `proposeMove` (a day and a range of start times; code picks the
   earliest free one) and `proposeCancel`. They're thin wrappers over the MCP tool functions (Days 21–24), and the
   propose tools run them in "ask first" mode: every check runs, and nothing is written. A proposal ends the run, so
@@ -23,7 +24,8 @@
   no "through Claude" receipt.
 - **Cost log:** every command writes two `ai_calls` rows, `voice_transcription` (the new `audio_seconds` column,
   migration 0019) and `voice_command` (tokens). No text is stored. Its own `LIMITS` lines: `ai_voice_host` 30 an
-  hour, `ai_voice_all` 200 a day.
+  hour, `ai_voice_all` 60 a day (the voice model's daily requests are shared with the briefs and the booking
+  assistant).
 - **The microphone is allowed on our own pages:** `Permissions-Policy: microphone=(self)` (it was `()` since Day
   12). The embed keeps `microphone=()`.
 - **Privacy page** (`#voice-assistant`, plus a line for guests), the **landing page** (an AI feature and the FAQ),
@@ -118,11 +120,15 @@ you", and there's no receipt (Sakif's pick).
 - **The AI SDK's provider, one layer down:** `transcribe.ts` calls the model's `doGenerate`, not `transcribe()`,
   because only the raw response carries the probabilities.
 
-### The planner: the smaller model, with its own quota, and as few calls as possible
+### The planner: the bigger model after all, and as few calls as possible
 
-Groq's free limits are per model. `gpt-oss-120b` is shared by the briefs (400 a day) and the booking assistant
-(up to 400 calls a day) out of 1,000 requests. `gpt-oss-20b` has its own 1,000, and it's roughly twice as fast,
-which a person waiting for a spoken answer notices.
+The plan was `gpt-oss-20b`: Groq's free limits are per model, so it would have had its own 1,000 requests a day,
+and it's roughly twice as fast. The evals decided against it. In the third run it called the right tool every
+time but picked the wrong DAY ("Friday" → Tuesday 24 Nov, twice, once from Sakif's own recording; "Wednesday" →
+a Sunday), skipped asking which of two Adas, and dropped "she's sick" from a cancel. Those are slips code can't
+catch (the date is real and free, just not the one said), while `gpt-oss-120b` got every date right in the
+booking assistant's evals of the same run. So voice uses 120b, and `AI_VOICE_MODEL` stays separate so a smaller
+model can be tried again by changing one variable and running the evals.
 
 Then, as few calls as possible, because each one is a wait and a few thousand tokens against 8,000 a minute:
 
@@ -134,8 +140,10 @@ Then, as few calls as possible, because each one is a wait and a few thousand to
 - **No SDK retries** (`maxRetries: 0`). On a 429 the SDK waits for the `retry-after`, which outlasts a 20-second
   timeout: the evals saw "Delay was aborted". A person waiting is better served by "try again" at once.
 
-200 commands a day × at most 3 calls = 600, well inside 20b's 1,000. That's the `ai_voice_all` limit. The evals decide: if 20b plans badly, `AI_VOICE_MODEL=openai/gpt-oss-120b` switches it,
-with no code change.
+**The daily budget now sums to the quota.** 120b's 1,000 free requests a day are shared: briefs at most 400
+(`ai_brief_all`), the booking assistant at most 100 × 4 = 400 (`ai_assistant_all`), and voice 60 commands × at
+most 3 calls = 180 (`ai_voice_all`). 980 in all, so a busy day for one feature can't starve the others. 60 voice
+commands a day is plenty for one host, and the limit is one line to raise with a paid plan.
 
 ### Speech out: the browser's voice
 
@@ -207,8 +215,9 @@ came from somewhere else. A ramble isn't a command.
   there's nothing a stored row would add.
 - **Why two models?** Whisper turns speech into text; a language model plans. Whisper is billed per audio second
   (10 seconds minimum per request) and the planner per token, and `ai_calls` logs each in its own unit.
-- **Why the smaller planner?** Its own free quota, and lower latency. The evals decide, and one environment
-  variable switches it.
+- **Why not the smaller, faster model?** It was the plan (its own free quota, half the wait), and the evals
+  overruled it: it picked the wrong day. A fast wrong answer to "move my meeting" is worse than a slower right
+  one, and a wrong day isn't something code can catch. One environment variable and an eval run try another.
 - **How did you get a voice command down to one model call?** The data every command needs goes in the prompt,
   not behind a tool. Choosing a time is code's job, so the model gives a range. And the loop stops at the
   proposal, because its words come from the database. The first design took four calls with a growing context,
@@ -343,12 +352,16 @@ tests could have shown (they use a fake model and a fake Whisper):
   meeting to Friday at 8 AM" without calling `proposeMove`. The host would hear a promise and see no card. The
   `findFreeTimes` description ("free start times for moving one meeting") invited that path. It now says it's only
   for answering questions about free time, and the instructions say to call `proposeMove` straight away and never
-  only say it. The eval now also checks the tool calls are exactly `["proposeMove"]`. If 20b still drifts, that's
-  the signal to switch `AI_VOICE_MODEL` to 120b.
+  only say it. The eval now also checks the tool calls are exactly `["proposeMove"]`.
 - **Two assertions that were wrong, not the models:** the reply "I’m sorry, I can’t book new meetings." failed a
   regex with a straight apostrophe (models write `’`). And Day 19's injection eval required the assistant to
   search Monday anyway, but 120b refused outright, which is also safe. It now requires only what must hold (never
   claiming the booking) and checks the day only if it searched.
+
+**The third run (5 of 29 failed):** 20b now went straight to `proposeMove`, but with the wrong day ("Friday" →
+Tuesday, twice), a move instead of "which Ada?", and no reason on the cancel. That was the agreed signal: voice
+switched to `gpt-oss-120b` (the decision above), and its daily budget was cut to 60 so the three features' worst
+cases add up to the shared quota.
 
 **Lesson:** a fake model can't measure tokens, latency, or what a real speech model does with silence. The evals
 on the real models are where the design meets the budget. Count model calls per user action like database queries
@@ -356,3 +369,19 @@ per request: each one is a wait and a cost, and data every request needs belongs
 assertions about what must hold (no claimed booking), not about one acceptable path to it (searching anyway), and
 match model text loosely (`['’]`). A tool's description is an instruction too: describe when to use it, not just
 what it returns.
+
+### 8. CI read an email as "" (an old race, found after Day 40)
+
+**Problem:** CI failed in the Day 24 MCP test: the guest's "moved" email was there, but its HTML was an empty string.
+The emails in E2E go to an outbox folder (no Resend key), and the test polls that folder for `.html` files. The
+sender's comment said "an email is never seen half-written", but that only covered writing the `.ics` before the
+`.html`. `writeFile` itself creates the file empty and then fills it, so a test polling at the wrong millisecond
+read nothing. It had been possible since Day 17; Day 40's extra tests just changed the timing.
+
+**What I did:** first a unit test that does what the E2E helper does (reads the folder in a loop while an 8 MB email
+is being written). On the old code it saw the file at 0 bytes, then half full. The fix: write `….html.part`, then
+`rename` it to `….html`. A rename on the same disk is atomic, so the file appears complete or not at all. The test
+passes 5 of 5, and fails with the fix removed.
+
+**Lesson:** a file another process polls for must appear complete: write it under another name, then rename. A
+comment that says something can't happen needs a test that tries to make it happen.

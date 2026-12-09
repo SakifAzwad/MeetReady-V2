@@ -140,6 +140,11 @@ Then, as few calls as possible, because each one is a wait and a few thousand to
 - **No SDK retries** (`maxRetries: 0`). On a 429 the SDK waits for the `retry-after`, which outlasts a 20-second
   timeout: the evals saw "Delay was aborted". A person waiting is better served by "try again" at once.
 
+**The day the host said is checked in code** (`checkSaidDay`, story 9). If the transcript names a weekday
+("Friday") or says "today" / "tomorrow", `proposeMove` refuses a date that isn't one of those, and tells the model
+which dates match, so it corrects itself in the next step (that's why the run allows 4 steps). Loose on purpose:
+"my Friday meeting to Monday" allows either day. It catches a day nobody said, the mistake both models made.
+
 **The daily budget now sums to the quota.** 120b's 1,000 free requests a day are shared: briefs at most 400
 (`ai_brief_all`), the booking assistant at most 100 × 4 = 400 (`ai_assistant_all`), and voice 60 commands × at
 most 3 calls = 180 (`ai_voice_all`). 980 in all, so a busy day for one feature can't starve the others. 60 voice
@@ -385,3 +390,23 @@ passes 5 of 5, and fails with the fix removed.
 
 **Lesson:** a file another process polls for must appear complete: write it under another name, then rename. A
 comment that says something can't happen needs a test that tries to make it happen.
+
+### 9. 120b also put "Friday" on the wrong day
+
+**Problem:** the fourth eval run, on `gpt-oss-120b`, failed the same two evals: "move Ada to Friday morning" was
+proposed for Sunday 22 Nov, and the busy-Friday case proposed Sunday too instead of saying Friday was full. Two
+models making the same kind of mistake suggested the input, so I printed the exact instructions the planner
+gets. The calendar was right ("Fri 2026-11-20"), every day was open in the eval fixture, and the free-times code
+never moves to another day. So the wrong date came from the model's own `proposeMove` call. Prompting had already
+failed to fix it twice.
+
+**What I did:** the rule from Day 32 story 2: make the wrong answer harmless by structure. The transcript names the
+day, so code checks it. `checkSaidDay` compares the proposed date's weekday with the weekdays said (and
+"today"/"tomorrow"), and on a mismatch the tool answers "2026-11-22 is a Sunday, but the host said Friday. Matching
+dates: 2026-11-20, 2026-11-27." The model's next call uses one of those. A unit test plays exactly what the real
+models did (Sunday first, then the corrected Friday). The evals now print each tool call's input and answer, so the
+next failure shows what the model sent instead of leaving me to guess.
+
+**Lesson:** when two models make the same mistake, check what they were given first. Then, if what they got wrong
+can be checked against the user's own words, check it in code and hand the model the correction. A prompt asks; a
+check guarantees.

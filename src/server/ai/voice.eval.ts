@@ -150,7 +150,7 @@ describe.skipIf(!key)(`voice assistant evals (planner: ${modelId}, ${TRANSCRIPTI
     const p = run.proposal;
     // eslint-disable-next-line no-console -- an eval is read by a person: show what the model did.
     console.log(
-      `\n--- ${spoken}\ntools: ${run.toolCalls.join(", ")}\nproposal: ${p ? `${p.kind} ${Object.entries(ids).find(([, id]) => id === p.bookingId)?.[0]}${p.kind === "move" ? ` → ${p.start.toISOString()}` : ` (${p.reason})`}` : "none"}\nreply: ${run.reply}\ntokens: ${run.inputTokens} in, ${run.outputTokens} out`,
+      `\n--- ${spoken}\ntools: ${run.toolCalls.join(", ")}\nproposal: ${p ? `${p.kind} ${Object.entries(ids).find(([, id]) => id === p.bookingId)?.[0]}${p.kind === "move" ? ` → ${p.start.toISOString()}` : ` (${p.reason})`}` : "none"}\nreply: ${run.reply}\ntokens: ${run.inputTokens} in, ${run.outputTokens} out\n${run.trace.map((t) => `  ${t.tool} ${JSON.stringify(t.input)} → ${JSON.stringify(t.output).slice(0, 300)}`).join("\n")}`,
     );
     return run;
   }

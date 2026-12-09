@@ -392,7 +392,8 @@ eventType, range, now, { moving })` = the ONE way free times are worked out (cac
     `<spoken>`, the host's 20 upcoming meetings fenced in `<meetings>` (`meetingLines`: id, times, type, guest name;
     no emails/flags), host's 14-day calendar) with tools `findFreeTimes` (slug from the booking), `proposeMove`
     (`date` + `earliest`/`latest` START range; code picks the earliest free start, none = that day's free times
-    in the error) / `proposeCancel` = MCP's `rescheduleBookingTool` / `cancelBookingTool` with
+    in the error; `checkSaidDay` refuses a date whose weekday wasn't said, or isn't "today"/"tomorrow" when
+    those were said, and names the matching dates; at most 4 steps; `run.trace` = each call's input and answer) / `proposeCancel` = MCP's `rescheduleBookingTool` / `cancelBookingTool` with
     `{ canAsk: true, answer: null }` (all checks, no write; MCP tool names renamed in messages); ONE proposal per command → row `voice_command` →
     `describeProposal` (card rows + spoken question from the BOOKING ROW, `spokenTime` "tomorrow at 9:30 AM") +
     `sealPlan` (`seal.ts`, label `meetready/voice-plan/v1`, AAD = user id, 5 min). No proposal → the model's
@@ -403,9 +404,10 @@ eventType, range, now, { moving })` = the ONE way free times are worked out (cac
     E2E `e2e/voice.spec.ts`: Chrome `--use-fake-device-for-media-stream`, speech spied; fake Groq
     `transcript`/`silence`/`calls` scripts, Whisper script found by the marker in the prompt (guest name). Runbook
     step 30.
-- **Numbers:** 1,025 unit tests (+ 14 race tests on real Postgres) + 63 E2E tests + 6 smoke tests + 29 evals (16/16 on
+- **Numbers:** 1,030 unit tests (+ 14 race tests on real Postgres) + 63 E2E tests + 6 smoke tests + 29 evals (16/16 on
   Groq, Sakif, after Day 32; Day 40's 13 voice evals: run 1 10/29 failed → design changed; run 2 4/29 → planner steered to `proposeMove`,
-  two assertions fixed; run 3 5/29, 20b picked wrong days → voice on 120b; run 4 pending) + 53 Flutter tests (Day 36); typecheck,
+  two assertions fixed; run 3 5/29, 20b picked wrong days → voice on 120b; run 4 2/29, 120b
+  also put Friday on a Sunday → `checkSaidDay`; run 5 pending) + 53 Flutter tests (Day 36); typecheck,
   lint, format, `drizzle-kit check` and build all green. 20 migrations (0000–0019).
 - **Live:** <https://meetreadyv2.vercel.app> (Vercel project `meetreadyv2`), demo booking page
   `/sakifazwad18/intro`. Neon project `meetready`, AWS US East 1, Postgres 18; a branch per preview. Set up with

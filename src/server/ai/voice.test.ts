@@ -8,7 +8,7 @@ import { APP, book, setupHost } from "@/test/booking-fixture";
 import { createTestDb } from "@/test/db";
 import { mockModelSteps, sentText, toolResultsSeen } from "@/test/mock-model";
 
-import { describeProposal, planVoiceCommand, spokenTime } from "./voice";
+import { checkSaidDay, describeProposal, planVoiceCommand, spokenTime } from "./voice";
 
 /*
  * Day 40: the planner on a real (in-memory) Postgres, with the MCP tool
@@ -117,6 +117,32 @@ describe("planVoiceCommand", () => {
     expect(row!.status).toBe("confirmed");
   });
 
+  it("refuses a day the host didn't say, and the corrected proposal goes through (story 9)", async () => {
+    // What two real models did: "Friday" proposed on Sunday 22 Nov.
+    const model = mockModelSteps([
+      {
+        tool: "proposeMove",
+        input: { bookingId: adaId, date: "2026-11-22", earliest: "09:00", latest: "11:59" },
+      },
+      move(adaId),
+    ]);
+    const run = await planVoiceCommand(model, deps(), "host", subject, "Move Ada to Friday morning", NOW);
+    expect(seen(model, 1).at(-1)).toEqual({
+      error:
+        "2026-11-22 is a Sunday, but the host said Friday. Matching dates: 2026-11-20, 2026-11-27. Call proposeMove again with the right date.",
+    });
+    expect(run).toMatchObject({
+      ok: true,
+      proposal: { kind: "move", start: FRIDAY_9AM },
+      toolCalls: ["proposeMove", "proposeMove"],
+    });
+    // Both calls, with what the model sent and what it was told: what the evals print.
+    expect(run.ok && run.trace.map((t) => [t.tool, (t.input as { date: string }).date])).toEqual([
+      ["proposeMove", "2026-11-22"],
+      ["proposeMove", "2026-11-27"],
+    ]);
+  });
+
   it("one change per command: after the first proposal the model isn't asked again", async () => {
     const other = (
       await book(db, new Date("2026-11-26T10:00:00Z"), LONG_AGO, { guestEmail: "g@example.com" })
@@ -180,6 +206,35 @@ describe("planVoiceCommand", () => {
     const run = await planVoiceCommand(model, deps(), "host", subject, "Move Ada", NOW);
     expect(run).toMatchObject({ ok: false });
     expect(model.doGenerateCalls).toHaveLength(1);
+  });
+});
+
+describe("checkSaidDay", () => {
+  const TODAY = "2026-11-18" as const; // a Wednesday
+
+  it("passes a date on the weekday that was said, or when no day was said", () => {
+    expect(checkSaidDay("move Ada to Friday morning", "2026-11-20", TODAY)).toBeNull();
+    expect(checkSaidDay("Move Ada to FRIDAY", "2026-11-27", TODAY)).toBeNull();
+    expect(checkSaidDay("move Ada to 3 PM", "2026-11-29", TODAY)).toBeNull();
+    // Loose on purpose: either day named in "my Friday meeting to Monday" passes.
+    expect(checkSaidDay("move my Friday meeting to Monday", "2026-11-23", TODAY)).toBeNull();
+  });
+
+  it("checks 'today' and 'tomorrow' against the host's date", () => {
+    expect(checkSaidDay("move Ada to tomorrow at 9", "2026-11-19", TODAY)).toBeNull();
+    expect(checkSaidDay("move Ada to tomorrow at 9", "2026-11-20", TODAY)).toMatch(
+      /^2026-11-20 is a Friday, but the host said today\/tomorrow\. Matching dates: 2026-11-19\./,
+    );
+  });
+
+  it("names the day said and the dates that match it", () => {
+    expect(checkSaidDay("Wednesday afternoon please", "2026-11-22", TODAY)).toBe(
+      "2026-11-22 is a Sunday, but the host said Wednesday. Matching dates: 2026-11-18, 2026-11-25. Call proposeMove again with the right date.",
+    );
+  });
+
+  it("doesn't mistake a word inside another for a day", () => {
+    expect(checkSaidDay("move the Sundayschool call", "2026-11-20", TODAY)).toBeNull();
   });
 });
 

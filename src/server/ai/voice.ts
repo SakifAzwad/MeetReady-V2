@@ -53,9 +53,41 @@ export type Proposal =
 
 /**
  * A move or cancel is ONE model call (the proposal stops the loop); an answer about free times is two (search,
- * reply). Three leaves room for a corrected call, and caps the tokens a command can spend.
+ * reply). Four leaves room for a proposal refused by the day check and corrected, then a reply, and caps the
+ * tokens a command can spend.
  */
-export const MAX_VOICE_STEPS = 3;
+export const MAX_VOICE_STEPS = 4;
+
+const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"] as const;
+const weekdayOf = (date: string) => new Date(`${date}T12:00:00Z`).getUTCDay();
+const titleCase = (w: string) => w[0]!.toUpperCase() + w.slice(1);
+
+/**
+ * Day 40 (story 9): the day the host SAID, checked in code. Two models in a row put "Friday" on a Tuesday or a
+ * Sunday, and a wrong date is otherwise invisible to code (it's real, and free, just not the one meant). The
+ * transcript names the day, so code can compare: a weekday that was said ("Friday"), or "today" / "tomorrow".
+ * Returns null when the date fits (or no day was said), else the correction for the model.
+ *
+ * Loose on purpose: "move my Friday meeting to Monday" allows Friday or Monday. It catches a day nobody said, which
+ * is the mistake the evals showed, without parsing the sentence.
+ */
+export function checkSaidDay(transcript: string, date: string, today: DateKey): string | null {
+  const words = transcript.toLowerCase();
+  const said = WEEKDAYS.filter((d) => new RegExp(`\\b${d}s?\\b`).test(words));
+  const allowed = new Set<string>();
+  if (/\btoday\b/.test(words)) allowed.add(today);
+  if (/\btomorrow\b/.test(words)) allowed.add(addDaysToKey(today, 1));
+  if (said.length === 0 && allowed.size === 0) return null;
+  if (allowed.has(date) || said.some((d) => WEEKDAYS.indexOf(d) === weekdayOf(date))) return null;
+  const options = [
+    ...allowed,
+    ...Array.from({ length: 14 }, (_, i) => addDaysToKey(today, i)).filter((d) =>
+      said.some((w) => WEEKDAYS.indexOf(w) === weekdayOf(d)),
+    ),
+  ].slice(0, 4);
+  const named = [...said.map(titleCase), ...(allowed.size ? ["today/tomorrow"] : [])].join(" or ");
+  return `${date} is a ${titleCase(WEEKDAYS[weekdayOf(date)]!)}, but the host said ${named}. Matching dates: ${options.join(", ")}. Call proposeMove again with the right date.`;
+}
 export const VOICE_TIMEOUT_MS = 20_000;
 export const MAX_REPLY_LENGTH = 300;
 /** Upcoming meetings the model can see at once: enough for a busy fortnight, small for its context. */
@@ -126,6 +158,8 @@ export type VoicePlanRun =
       proposal: Proposal | null;
       /** Tool names in the order called: for evals and tests. */
       toolCalls: string[];
+      /** Every tool call's input and answer, in order: what the evals print. */
+      trace: { tool: string; input: unknown; output: unknown }[];
       inputTokens?: number;
       outputTokens?: number;
     }
@@ -207,6 +241,8 @@ export async function planVoiceCommand(
     execute: async ({ bookingId, date, earliest, latest }) => {
       toolCalls.push("proposeMove");
       if (proposal) return onlyOne;
+      const wrongDay = checkSaidDay(transcript, date, dateKeyInZone(now, subject.timeZone));
+      if (wrongDay) return err(wrongDay);
       // Choosing the time needs no language: code takes the earliest free start in the range (Day 19's rule).
       const free = await freeTimes(bookingId, { from: date, to: date, earliest, latest });
       if ("error" in free) return free;
@@ -289,6 +325,9 @@ export async function planVoiceCommand(
       reply: cleanText(result.text, MAX_REPLY_LENGTH),
       proposal: proposal as Proposal | null,
       toolCalls,
+      trace: result.steps.flatMap((step) =>
+        step.toolResults.map((r) => ({ tool: r.toolName, input: r.input, output: r.output })),
+      ),
       inputTokens: result.totalUsage.inputTokens,
       outputTokens: result.totalUsage.outputTokens,
     };

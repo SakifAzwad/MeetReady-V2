@@ -407,7 +407,7 @@ eventType, range, now, { moving })` = the ONE way free times are worked out (cac
 - **Numbers:** 1,030 unit tests (+ 14 race tests on real Postgres) + 63 E2E tests + 6 smoke tests + 29 evals (16/16 on
   Groq, Sakif, after Day 32; Day 40's 13 voice evals: run 1 10/29 failed → design changed; run 2 4/29 → planner steered to `proposeMove`,
   two assertions fixed; run 3 5/29, 20b picked wrong days → voice on 120b; run 4 2/29, 120b
-  also put Friday on a Sunday → `checkSaidDay`; run 5 pending) + 53 Flutter tests (Day 36); typecheck,
+  also put Friday on a Sunday → `checkSaidDay`; run 5 all passed, Sakif, 9 Dec) + 53 Flutter tests (Day 36); typecheck,
   lint, format, `drizzle-kit check` and build all green. 20 migrations (0000–0019).
 - **Live:** <https://meetreadyv2.vercel.app> (Vercel project `meetreadyv2`), demo booking page
   `/sakifazwad18/intro`. Neon project `meetready`, AWS US East 1, Postgres 18; a branch per preview. Set up with
